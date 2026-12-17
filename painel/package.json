@@ -1,0 +1,29 @@
+{
+  "name": "socorro-tcc-painel",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Painel local do Socorro TCC: WhatsApp, pedidos, pagamentos, entregas, revisões, reclamações e redes sociais.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning --import tsx src/servidor.ts",
+    "sem-whatsapp": "node --disable-warning=ExperimentalWarning --import tsx src/servidor.ts --sem-whatsapp",
+    "typecheck": "tsc --noEmit",
+    "testar": "node --disable-warning=ExperimentalWarning --import tsx --test test/*.test.ts",
+    "mcp": "tsx src/mcp.ts",
+    "baixar-modelos": "node --disable-warning=ExperimentalWarning --import tsx src/baixar-modelos.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "qrcode": "^1.5.4",
+    "tsx": "^4.19.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/qrcode": "^1.5.5",
+    "typescript": "^5.9.0"
+  }
+}

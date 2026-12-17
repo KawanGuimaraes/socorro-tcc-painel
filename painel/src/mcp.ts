@@ -1,0 +1,143 @@
+/**
+ * Conector MCP do painel para o Claude Code (stdio). O Claude Code inicia este processo sozinho
+ * (ver .mcp.json na raiz do repositório) e ele conversa com o painel aberto em http://localhost:4500
+ * usando a chave de painel/dados/chave-claude-code.txt (crie em Conexões → Claude Code).
+ *
+ * Uso acompanhado: as ferramentas só rodam quando o Kawan pede algo ao Claude Code.
+ * Nada aqui fica escutando nem responde clientes sozinho.
+ */
+import fs from "node:fs";
+import path from "node:path";
+
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { z } from "zod";
+
+import { config, PASTA_DADOS } from "./config.js";
+
+const BASE = `http://127.0.0.1:${config.porta}/api/v1`;
+
+function chave() {
+  if (process.env.PAINEL_CHAVE) return process.env.PAINEL_CHAVE.trim();
+  const arq = path.join(PASTA_DADOS, "chave-claude-code.txt");
+  return fs.existsSync(arq) ? fs.readFileSync(arq, "utf8").trim() : "";
+}
+
+async function api(metodo: string, caminho: string, corpo?: unknown) {
+  const k = chave();
+  if (!k) throw new Error("Sem chave: no painel, abra Conexões → Claude Code e clique em \"Criar chave\".");
+  let r: Response;
+  try {
+    r = await fetch(`${BASE}${caminho}`, {
+      method: metodo,
+      headers: { authorization: `Bearer ${k}`, ...(corpo !== undefined ? { "content-type": "application/json" } : {}) },
+      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      signal: AbortSignal.timeout(120_000),
+    });
+  } catch {
+    throw new Error(`O painel não está aberto em http://localhost:${config.porta}. Peça ao Kawan para rodar "npm run painel".`);
+  }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.ok === false) throw new Error(d.mensagem || d.erro || `HTTP ${r.status}`);
+  return d;
+}
+
+const resposta = (d: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(d, null, 2) }] });
+const erro = (e: unknown) => ({ content: [{ type: "text" as const, text: `Erro: ${e instanceof Error ? e.message : String(e)}` }], isError: true });
+const embrulhar = <A,>(f: (a: A) => Promise<unknown>) => async (a: A) => { try { return resposta(await f(a)); } catch (e) { return erro(e); } };
+
+const servidor = new McpServer({ name: "painel-socorro-tcc", version: "0.2.0" }, {
+  instructions:
+    "Painel local do Socorro TCC (serviço de avaliação e revisão de trabalhos acadêmicos). Antes de agir, leia a skill do projeto " +
+    "(.claude/skills/operar-painel). Regras: nunca escrever o trabalho pelo aluno; não dar preço, prazo nem prometer nota sem o Kawan; " +
+    "mensagens curtas de WhatsApp; na dúvida, crie rascunho em vez de enviar. Uso acompanhado pelo Kawan, nunca em laço automático.",
+});
+
+const id = z.number().int().positive();
+
+servidor.registerTool("resumo_do_dia", { description: "Funil de pedidos, prazos da semana, revisões e reclamações abertas e situação do WhatsApp." },
+  embrulhar(() => api("GET", "/resumo")));
+
+servidor.registerTool("conversas_sem_resposta", {
+  description: "Contatos do WhatsApp com mensagem de cliente ainda sem resposta.",
+  inputSchema: { desde: z.string().optional().describe("Data/hora ISO; padrão: últimas 24 h") },
+}, embrulhar(({ desde }) => api("GET", `/conversas/novas${desde ? `?desde=${encodeURIComponent(desde)}` : ""}`)));
+
+servidor.registerTool("ver_conversa", {
+  description: "Tudo de um contato: ficha, pedidos, histórico, conversa da triagem, mensagens e rascunhos.",
+  inputSchema: { telefone: z.string().describe("Só dígitos, com 55 e DDD") },
+}, embrulhar(({ telefone }) => api("GET", `/conversas/${telefone.replace(/\D/g, "")}`)));
+
+servidor.registerTool("enviar_whatsapp", {
+  description: "Envia uma mensagem pelo WhatsApp do Socorro TCC. Só use quando o Kawan pediu para enviar; senão, use criar_rascunho.",
+  inputSchema: { telefone: z.string(), texto: z.string().max(4000) },
+  annotations: { destructiveHint: true, openWorldHint: true },
+}, embrulhar(({ telefone, texto }) => api("POST", "/conversas/enviar", { telefone, texto })));
+
+servidor.registerTool("criar_rascunho", {
+  description: "Deixa uma resposta para o Kawan revisar e enviar pelo painel (ficha do cliente).",
+  inputSchema: { telefone: z.string(), texto: z.string().max(4000) },
+}, embrulhar(({ telefone, texto }) => api("POST", "/rascunhos", { telefone, texto })));
+
+servidor.registerTool("listar_pedidos", {
+  description: "Pedidos, com cliente, etapa, valores, prazos e pendências.",
+  inputSchema: { etapa: z.enum(["lead", "orcamento", "pago", "em_andamento", "entregue", "revisao", "concluido", "perdido"]).optional(), busca: z.string().optional() },
+}, embrulhar(({ etapa, busca }) => api("GET", `/pedidos?${new URLSearchParams({ ...(etapa ? { etapa } : {}), ...(busca ? { q: busca } : {}) })}`)));
+
+servidor.registerTool("ver_pedido", { description: "Um pedido com pagamentos, entregas, revisões, reclamações e histórico.", inputSchema: { pedido: id } },
+  embrulhar(({ pedido }) => api("GET", `/pedidos/${pedido}`)));
+
+servidor.registerTool("area_de_trabalho", {
+  description: "Pasta do pedido no computador (cliente, modelos, trabalho, entregas) com o caminho completo de cada arquivo, checklist, pareceres e modelos sugeridos da instituição. Leia e grave os arquivos direto nesses caminhos.",
+  inputSchema: { pedido: id },
+}, embrulhar(({ pedido }) => api("GET", `/pedidos/${pedido}/trabalho`)));
+
+servidor.registerTool("atualizar_pedido", {
+  description: "Muda dados do pedido. Valor em reais. Etapas: lead, orcamento, pago, em_andamento, entregue, revisao, concluido, perdido.",
+  inputSchema: {
+    pedido: id, etapa: z.string().optional(), valor: z.number().optional(), prazo_entrega: z.string().optional().describe("AAAA-MM-DD"),
+    urgencia: z.enum(["baixa", "media", "alta"]).optional(), titulo: z.string().optional(), servicos: z.string().optional(),
+  },
+}, embrulhar(({ pedido, ...resto }) => api("PATCH", `/pedidos/${pedido}`, resto)));
+
+servidor.registerTool("anotar", { description: "Anotação no histórico do pedido (o que foi feito, decisões, pendências).", inputSchema: { pedido: id, texto: z.string() } },
+  embrulhar(({ pedido, texto }) => api("POST", `/pedidos/${pedido}/notas`, { texto })));
+
+servidor.registerTool("marcar_checklist", {
+  description: "Marca ou desmarca um item do checklist do pedido (ids vêm de area_de_trabalho).",
+  inputSchema: { item: id, feito: z.boolean(), observacao: z.string().optional() },
+}, embrulhar(({ item, ...resto }) => api("PATCH", `/checklist/${item}`, resto)));
+
+servidor.registerTool("registrar_parecer", {
+  description: "Registra o parecer no formato de banca. Notas de 0 a 10 por critério; a nota final é a média ponderada. Correções em ordem de prioridade, com local (página/seção) e sugestão. Não reescreva o texto do aluno: aponte e oriente.",
+  inputSchema: {
+    pedido: id,
+    resumo: z.string().describe("Parecer geral, como uma banca escreveria"),
+    arquivo_avaliado: z.string().optional(),
+    criterios: z.array(z.object({ nome: z.string(), peso: z.number().optional(), nota: z.number().min(0).max(10), comentario: z.string().optional() })).min(1),
+    correcoes: z.array(z.object({ prioridade: z.enum(["alta", "media", "baixa"]), local: z.string().optional(), problema: z.string(), sugestao: z.string().optional() })).optional(),
+  },
+}, embrulhar(({ pedido, ...resto }) => api("POST", `/pedidos/${pedido}/pareceres`, resto)));
+
+servidor.registerTool("buscar_modelos", { description: "Biblioteca de modelos e manuais de normalização das instituições.", inputSchema: { busca: z.string().describe("Nome ou sigla da instituição") } },
+  embrulhar(({ busca }) => api("GET", `/modelos?q=${encodeURIComponent(busca)}`)));
+
+servidor.registerTool("usar_modelo", {
+  description: "Copia um modelo da biblioteca para a pasta modelos do pedido.",
+  inputSchema: { pedido: id, arquivo: z.string().describe("Caminho 'arquivo' devolvido por buscar_modelos") },
+}, embrulhar(({ pedido, arquivo }) => api("POST", `/pedidos/${pedido}/modelos`, { arquivo })));
+
+servidor.registerTool("buscar_revistas", { description: "Catálogo de revistas para artigos (aceita graduando, norma, tamanho, APC, link das diretrizes).", inputSchema: { busca: z.string() } },
+  embrulhar(({ busca }) => api("GET", `/revistas?q=${encodeURIComponent(busca)}`)));
+
+servidor.registerTool("registrar_entrega", {
+  description: "Registra o que foi entregue (move o pedido para Entregue e fecha revisões abertas). Só depois de o Kawan aprovar.",
+  inputSchema: { pedido: id, descricao: z.string(), arquivo: z.string().optional() },
+}, embrulhar(({ pedido, ...resto }) => api("POST", `/pedidos/${pedido}/entregas`, resto)));
+
+servidor.registerTool("abrir_revisao", { description: "Abre uma rodada de revisão pedida pelo cliente.", inputSchema: { pedido: id, descricao: z.string(), prazo: z.string().optional() } },
+  embrulhar(({ pedido, ...resto }) => api("POST", `/pedidos/${pedido}/revisoes`, resto)));
+
+servidor.registerTool("pendencias", { description: "Revisões e reclamações em aberto." }, embrulhar(() => api("GET", "/pendencias")));
+
+await servidor.connect(new StdioServerTransport());

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "painel-socorro-tcc": {
+      "command": "node",
+      "args": ["painel/node_modules/tsx/dist/cli.mjs", "painel/src/mcp.ts"]
+    }
+  }
+}

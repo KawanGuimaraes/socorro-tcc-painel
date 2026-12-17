@@ -1,0 +1,27 @@
+{
+  "name": "socorro-tcc-atendimento",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Atendimento inicial do Socorro TCC no WhatsApp: o Claude recebe o contato, coleta o que é preciso para a auditoria e entrega um resumo ao Kawan.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "simular": "tsx src/simular.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
+    "zod": "^4.1.0"
+  },
+  "optionalDependencies": {
+    "@whiskeysockets/baileys": "^7.2.3",
+    "qrcode-terminal": "^0.12.0",
+    "pino": "^10.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.9.0"
+  }
+}

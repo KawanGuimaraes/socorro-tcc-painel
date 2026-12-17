@@ -1,0 +1,12 @@
+{
+  "name": "socorro-tcc-painel",
+  "private": true,
+  "description": "Painel local do Socorro TCC: WhatsApp, pedidos, área de trabalho, redes sociais e ligação com o Claude Code.",
+  "scripts": {
+    "instalar": "npm install --prefix bot-whatsapp && npm install --prefix painel",
+    "painel": "npm start --prefix painel",
+    "painel:sem-whatsapp": "npm run sem-whatsapp --prefix painel",
+    "baixar-modelos": "npm run baixar-modelos --prefix painel",
+    "testar": "npm run testar --prefix painel && npm run typecheck --prefix painel && npm run typecheck --prefix bot-whatsapp"
+  }
+}

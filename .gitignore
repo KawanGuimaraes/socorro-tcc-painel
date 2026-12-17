@@ -1,0 +1,16 @@
+node_modules/
+.env
+.env.*
+!.env.example
+
+# dados de clientes: nunca no git
+painel/dados/
+bot-whatsapp/dados/
+bot-whatsapp/dados-simulacao/
+bot-whatsapp/.sessao/
+
+# PDFs e vídeos pesados: só os índices vão para o git (npm run baixar-modelos baixa o resto)
+materiais/**/arquivos/
+materiais/reels-teste-ab/
+
+.claude/settings.local.json

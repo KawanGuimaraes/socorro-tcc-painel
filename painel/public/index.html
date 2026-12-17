@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Socorro TCC · painel</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231f3a8a'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='Arial' font-weight='700'%3EST%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/estilo.css">
+  <script src="/tema.js"></script>
+</head>
+<body>
+  <div class="casca">
+    <nav class="menu" aria-label="Menu">
+      <div class="marca"><i>ST</i> Socorro TCC</div>
+      <a href="#/inicio" data-rota="inicio">🏠 Início</a>
+      <a href="#/pedidos" data-rota="pedidos">🗂️ Pedidos</a>
+      <a href="#/clientes" data-rota="clientes">👥 Clientes</a>
+      <a href="#/financeiro" data-rota="financeiro">💰 Financeiro</a>
+      <a href="#/whatsapp" data-rota="whatsapp">💬 WhatsApp <span class="selo" id="selo-whats"></span></a>
+      <a href="#/agenda" data-rota="agenda">📅 Agenda de posts</a>
+      <a href="#/redes" data-rota="redes">📈 Redes e métricas</a>
+      <a href="#/conexoes" data-rota="conexoes">🔌 Conexões</a>
+      <div class="rodape">
+        <button class="discreto" id="trocar-tema" type="button">🌓 Tema claro/escuro</button>
+        <a class="mini mudo" href="/api/backup" style="padding:4px 8px">⬇️ Baixar backup do banco</a>
+      </div>
+    </nav>
+    <main id="tela" tabindex="-1"><p class="mudo">Carregando…</p></main>
+  </div>
+  <div id="avisos" role="status" aria-live="polite"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

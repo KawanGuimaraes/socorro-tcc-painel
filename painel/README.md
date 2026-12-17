@@ -1,0 +1,153 @@
+# Socorro TCC · painel local
+
+Um painel que roda no seu computador (http://localhost:4500) para tocar o Socorro TCC num lugar só:
+
+- **WhatsApp**: liga o bot de triagem (QR code na tela), mostra as conversas, deixa você responder pelo
+  painel e assumir ou devolver um contato para o bot. Cada triagem concluída vira cliente + pedido, com
+  a ficha, o resumo, a urgência, a origem (`ref` da landing page) e os arquivos que a pessoa mandou.
+- **Pedidos**: quadro com as etapas Lead → Orçamento enviado → Pagamento registrado → Em andamento →
+  Entregue → Em revisão → Concluído (ou Perdido). Em cada pedido: pagamentos (sinal, parcela, integral,
+  reembolso), entregas, revisões, reclamações e anotações. Tudo entra no histórico do cliente.
+- **Financeiro**: recebido por mês, quem ainda deve, últimos meses.
+- **Agenda de posts**: Instagram (Reels), TikTok e YouTube Shorts. Publica na hora marcada nas redes
+  conectadas; nas outras, vira lembrete (no painel e no seu WhatsApp) com legenda para copiar.
+- **Área de trabalho do pedido**: pasta no seu computador (`cliente`, `modelos`, `trabalho`, `entregas`),
+  modelos e manuais da instituição (da biblioteca em `materiais/`), revistas para artigo, checklist ABNT
+  (NBR 14724, 10520, 6023) e parecer no formato banca com nota por critério, que vira página para PDF.
+- **Conexões**: quem faz a triagem no WhatsApp (roteiro sem IA, IA ou desligado), a chave da IA
+  (Gemini, Claude, OpenAI, OpenRouter ou Ollama, guardada cifrada no banco) e a chave do Claude Code.
+- **Redes e métricas**: seguidores e números dos últimos posts de cada rede, e um campo para anotar o
+  resultado de cada post à mão (útil para o teste A/B dos Reels).
+
+Nada fica na nuvem: o banco é um arquivo SQLite em `painel/dados/painel.db` (fora do git).
+
+## Rodar
+
+Precisa do Node 22 (22.13 ou mais novo; o SQLite já vem dentro dele, não instala banco nenhum).
+
+```powershell
+cd C:\dev\socorro-tcc-painel
+npm run instalar      # só na primeira vez (instala o bot e o painel)
+npm run painel        # abre o painel em http://localhost:4500
+```
+
+Ou, dentro desta pasta: `npm start` (com WhatsApp) e `npm run sem-whatsapp` (sem conectar).
+Para parar: `Ctrl+C` no terminal. A agenda de posts e o bot só funcionam com o painel aberto.
+
+Configuração:
+
+- `bot-whatsapp/.env`: `DONO_WHATSAPP` (seu WhatsApp pessoal, que recebe resumos e lembretes). O painel
+  lê esse arquivo. A chave da IA **não** vai no `.env`: cole em **Conexões** no painel (fica cifrada no
+  banco). Sem chave nenhuma, a triagem usa o roteiro de perguntas, que é grátis.
+- `painel/.env` (copie de `.env.example`): porta e as chaves do TikTok e do YouTube, se for usar.
+
+Primeira conexão do WhatsApp: abra a aba **WhatsApp** no painel e leia o QR com o celular do número do
+Socorro TCC (Aparelhos conectados → Conectar um aparelho). A sessão fica em `bot-whatsapp/.sessao` e
+reconecta sozinha. **Não rode o bot sozinho (`npm start` em bot-whatsapp) e o painel ao mesmo tempo**:
+seriam dois aparelhos com a mesma sessão. Se o bot ficar numa VPS, abra o painel com
+`npm run sem-whatsapp`; ele continua importando as fichas de `bot-whatsapp/dados` quando essa pasta
+estiver sincronizada.
+
+Backup: botão "Baixar backup do banco" no menu, ou copie `painel/dados/painel.db` com o painel fechado.
+
+## Redes sociais: o que cada uma exige (sem enrolação)
+
+As três só liberam publicação e métricas pela API oficial para **contas profissionais** e por meio de
+**um app de desenvolvedor seu** em cada plataforma. Sem nada disso, o painel funciona do mesmo jeito: a
+agenda vira lembrete e você anota os números à mão.
+
+### Instagram (API com login do Instagram)
+
+1. No app do Instagram: Configurações → Tipo de conta → mudar para **profissional** (Criador ou Empresa).
+2. Em [developers.facebook.com](https://developers.facebook.com), crie um app do tipo **Empresa** e
+   adicione o produto **Instagram** → *API setup with Instagram login*.
+3. Em *Funções do app* → *Testadores do Instagram*, adicione a conta do Socorro TCC e aceite o convite
+   no Instagram (Configurações → Apps e sites → Convites de testador).
+4. Em *Generate access tokens*, gere o token da conta e cole na tela **Redes e métricas**.
+
+Com o app em modo de desenvolvimento e você como testador, não precisa de análise do app (App Review),
+porque só a sua conta usa. O token vale 60 dias e o painel renova sozinho enquanto estiver aberto.
+
+Limites da Meta: **Reels** sobem direto do computador (upload retomável). **Imagem** só a partir de uma
+URL pública em JPEG; sem `PAINEL_URL_PUBLICA_MIDIA`, post de imagem vira lembrete. Até 100 posts por 24 h.
+
+### TikTok (Login Kit + Content Posting API)
+
+1. Em [developers.tiktok.com](https://developers.tiktok.com), crie um app e adicione **Login Kit**
+   (plataforma *Desktop*) e **Content Posting API**.
+2. URL de retorno: `http://localhost:4500/oauth/tiktok/callback/` (o TikTok aceita localhost no Desktop).
+3. Escopos: `user.info.basic`, `user.info.stats`, `video.list`, `video.upload`.
+4. Copie Client key e Client secret para `painel/.env`, reinicie e clique em **Conectar TikTok**.
+
+Enquanto o app **não passar pela auditoria do TikTok**, o que for publicado direto pela API fica
+**privado**. Por isso o padrão é `TIKTOK_MODO=rascunho`: o vídeo vai para a caixa de entrada do app do
+TikTok, você abre, ajusta som e capa e publica normalmente. Para publicação direta, peça a auditoria,
+adicione o escopo `video.publish` e mude para `TIKTOK_MODO=direto`. O token dura 24 h e renova sozinho.
+
+### YouTube Shorts (YouTube Data API v3)
+
+1. Em [console.cloud.google.com](https://console.cloud.google.com), crie um projeto e ative a
+   **YouTube Data API v3**.
+2. *Tela de consentimento OAuth*: tipo Externo, deixe **em teste** e adicione o seu e-mail como usuário de teste.
+3. *Credenciais* → *Criar ID do cliente OAuth* → tipo **App para computador**.
+4. Copie o ID e a chave secreta para `painel/.env`, reinicie e clique em **Conectar YouTube**. O Google
+   avisa "app não verificado": clique em *Avançado* → *continuar* (o app é seu).
+
+Pela política do YouTube, vídeos enviados por projetos de API **não auditados** ficam **privados**. O
+painel envia e você troca para *Público* no YouTube Studio. Para sair disso, peça a auditoria de
+conformidade da API. Short = vídeo vertical de até 3 minutos; o painel põe `#Shorts` no título se faltar.
+Cota padrão: 100 envios por dia por projeto.
+
+Em modo de teste, o Google pode pedir para conectar de novo a cada 7 dias (o token de renovação expira).
+Se a conexão cair, é só clicar em **Conectar YouTube** de novo.
+
+### E as outras (Facebook, Kwai, LinkedIn…)?
+
+Ficaram de fora para manter simples. Se um dia quiser muitas redes sem criar um app em cada uma, a
+alternativa é um agendador pronto como o Postiz (código aberto, roda em Docker), e o painel continua
+cuidando de WhatsApp e pedidos.
+
+## Claude Code no painel
+
+O Claude Code conversa com o painel por um conector MCP (`.mcp.json` na raiz) e pela API local
+`/api/v1`. Em **Conexões → Claude Code**, clique em "Criar chave": ela é salva em
+`painel/dados/chave-claude-code.txt` e o conector lê sozinho. Com o painel aberto, abra o Claude Code na
+pasta do repositório e peça, por exemplo: "veja as conversas sem resposta e me sugira respostas" ou
+"faça a auditoria do pedido 12". As skills em `.claude/skills/` explicam como ele deve trabalhar.
+
+Uso **acompanhado**: você pede, ele faz, você confere. Respostas sugeridas viram rascunho que você
+aprova na ficha do cliente. Deixar a assinatura do Claude respondendo clientes sozinha 24 h não é
+permitido pelos termos da Anthropic; para atendimento automático existe o bot, com a IA de Conexões.
+
+## Segurança e LGPD
+
+- O painel só escuta em `127.0.0.1`: outro computador da rede não abre. Mudanças exigem um cabeçalho
+  próprio (bloqueia sites maliciosos tentando mexer no painel pelo seu navegador) e só os endereços
+  `localhost`/`127.0.0.1` são aceitos.
+- Segredos só em `.env` (fora do git) e no banco local; chaves de IA e tokens das redes ficam cifrados
+  (AES-256-GCM) e a chave do Claude Code fica só como hash.
+- No plano grátis do Gemini, o Google usa o que você manda para melhorar os produtos dele. Para conversas
+  de clientes reais, ative o faturamento ou use outra IA.
+- "Apagar dados (LGPD)" na ficha do cliente remove cliente, pedidos, pagamentos, histórico e mensagens
+  do painel. A ficha e os arquivos do bot ficam em `bot-whatsapp/dados` e precisam ser apagados à mão.
+
+## Arquivos
+
+```
+src/servidor.ts       servidor HTTP, rotas da API e proteções
+src/db.ts             banco SQLite (node:sqlite) e migrações
+src/negocio.ts        regras: clientes, pedidos, pagamentos, entregas, revisões, reclamações
+src/whatsapp.ts       liga o bot de ../bot-whatsapp e transforma conversas em clientes e pedidos
+src/ia.ts             provedores de IA, chave cifrada, modo da triagem
+src/api-v1.ts         API do Claude Code (/api/v1) e rascunhos de resposta
+src/mcp.ts            conector MCP que o Claude Code usa (npm run mcp)
+src/trabalho.ts       área de trabalho: pastas, modelos, checklist e parecer
+src/baixar-modelos.ts baixa os PDFs da biblioteca de modelos (npm run baixar-modelos)
+src/redes/            instagram.ts, tiktok.ts, youtube.ts e agenda.ts (posts, publicação, métricas)
+public/               a interface (HTML, CSS e JavaScript puro, sem build)
+test/fluxo.test.ts    testes (npm run testar): pedidos, WhatsApp, IA, chaves, área de trabalho, /api/v1
+```
+
+O que **não** foi testado de verdade (precisa das suas contas): a leitura do QR com o WhatsApp, a
+publicação e as métricas em cada rede e uma chamada real a cada IA. O resto (fluxo de pedidos,
+importação das fichas do bot, agenda virando lembrete, área de trabalho, conector MCP, telas) foi testado.
