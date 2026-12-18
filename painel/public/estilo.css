@@ -158,3 +158,17 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .discreto.perigo, .perigo { color: var(--erro); }
 .cartao > p { margin: 0 0 4px; }
 .cartao > p.numero { margin: 2px 0 0; }
+
+/* Auxiliar de escrita */
+.escrita textarea#texto-escrita { min-height: 340px; line-height: 1.55; }
+.texto-marcado { white-space: pre-wrap; line-height: 1.7; font-family: "Literata", Georgia, serif; font-size: 15px; background: var(--fundo, transparent); border: 1px solid var(--linha); border-radius: 9px; padding: 12px; max-height: 60vh; overflow: auto; }
+.ed { cursor: pointer; border-radius: 4px; padding: 0 1px; }
+.ed del, .lista-ed del { color: #d7263d; text-decoration: line-through; text-decoration-color: #d7263d; }
+.ed ins, .lista-ed ins { color: #0f7a3d; text-decoration: none; background: rgba(15, 122, 61, .12); border-radius: 3px; }
+.ed.pendente { background: rgba(255, 90, 31, .10); }
+.ed.aceita { background: rgba(15, 122, 61, .14); }
+.ed.descartada { text-decoration: underline dotted var(--linha-forte); }
+.lista-ed { margin: 12px 0 0; padding-left: 22px; display: grid; gap: 8px; max-height: 40vh; overflow: auto; }
+.lista-ed li { display: grid; gap: 4px; }
+.lista-ed li.aceita { opacity: .75; }
+.lista-ed li.descartada { opacity: .5; }

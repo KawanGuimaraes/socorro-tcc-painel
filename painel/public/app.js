@@ -1,6 +1,8 @@
 // Painel Socorro TCC: interface (JavaScript puro, sem build). Rotas por "#/".
 // Todo texto que vem de fora (WhatsApp, redes) passa por esc() antes de ir para a tela.
 
+import { telaEscrita } from "./escrita.js";
+
 // ------------------------------------------------------------------ utilidades
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 class Cru { constructor(s) { this.s = s; } toString() { return this.s; } }
@@ -522,7 +524,7 @@ const TELAS = {
       html: html`
         <div class="topo"><div class="linha">${avatar(c.nome, 40)}<div><h1>Área de trabalho · ${c.nome || "Cliente"}</h1>
           <p class="mudo pequeno">Pedido #${p.id} · ${p.titulo || p.tipo_trabalho || "sem título"} · ${c.instituicao || "instituição não informada"} · ${seloEtapa(p.etapa)}</p></div></div>
-          <div class="acoes"><a class="botao" href="#/pedido/${p.id}">Voltar ao pedido</a><button data-acao="abrir-pasta">📂 Abrir pasta</button></div></div>
+          <div class="acoes"><a class="botao" href="#/pedido/${p.id}">Voltar ao pedido</a><a class="botao" href="#/escrita?pedido=${p.id}">✍️ Auxiliar de escrita</a><button data-acao="abrir-pasta">📂 Abrir pasta</button></div></div>
         <div class="nota info" style="margin-bottom:14px">Pasta no seu computador: <code>${t.pasta}</code><br>
           <b>Com o Claude Code</b> aberto na pasta do painel, peça por exemplo: <i>"${prompt}"</i> <button class="mini" data-acao="copiar" data-texto="${prompt}">Copiar pedido</button></div>
         <div class="grade g2" style="align-items:start">
@@ -590,6 +592,9 @@ const TELAS = {
       },
     };
   },
+
+  // ================================================================ AUXILIAR DE ESCRITA (public/escrita.js)
+  escrita: (_, params) => telaEscrita(params, { html, cru, api, get, aviso }),
 
   // ================================================================ CONEXÕES (IA, atendente, Claude Code)
   async conexoes() {

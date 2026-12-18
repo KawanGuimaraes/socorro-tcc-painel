@@ -12,6 +12,7 @@ import path from "node:path";
 import * as V1 from "./api-v1.js";
 import { config, RAIZ_PAINEL } from "./config.js";
 import { db, ETAPAS } from "./db.js";
+import * as E from "./escrita.js";
 import * as IA from "./ia.js";
 import * as N from "./negocio.js";
 import * as agenda from "./redes/agenda.js";
@@ -143,6 +144,14 @@ const ROTAS: Rota[] = [
     c.res.end(T.parecerHtml(id(c)));
     return SEM_RESPOSTA;
   }],
+  // ----------------------------------------------------------- auxiliar de escrita
+  ["GET", /^\/api\/escrita$/, () => E.estado()],
+  ["POST", /^\/api\/escrita\/checar$/, async (c) => ({ sugestoes: E.checarLocal((await c.corpo()).texto) })],
+  ["POST", /^\/api\/escrita\/revisar$/, async (c) => {
+    try { return await E.revisarComIa(await c.corpo()); }
+    catch (e) { if (e instanceof IA.ErroIa) throw new N.ErroValidacao(e.message); throw e; }
+  }],
+  ["POST", /^\/api\/escrita\/salvar$/, async (c) => E.salvarNoPedido(await c.corpo())],
   ["GET", /^\/api\/financeiro$/, (c) => N.financeiro(c.url.searchParams.get("mes") || undefined)],
 
   // ----------------------------------------------------------- WhatsApp

@@ -12,7 +12,8 @@ Aqui ficam:
 
 - `painel/`: servidor Node 22 + SQLite (`node:sqlite`) + interface em HTML/CSS/JS puro, sem build.
   Pedidos, clientes, pagamentos, entregas, revisões, reclamações, agenda de posts, redes, Conexões e a
-  área de trabalho de cada pedido (arquivos, modelos da instituição, checklist ABNT, parecer banca).
+  área de trabalho de cada pedido (arquivos, modelos da instituição, checklist ABNT, parecer banca) e o
+  auxiliar de escrita (`#/escrita`: checagem rápida sem IA, forma, clareza e reescrita, sempre com aceite do Kawan).
 - `bot-whatsapp/`: bot de triagem (Baileys). O painel liga o bot e mostra o QR; não rode os dois juntos.
 - `materiais/`: só os índices (`indice.csv`/`indice.md`) vão para o git. Os PDFs ficam em
   `materiais/biblioteca-modelos/arquivos/` (fora do git): `npm run baixar-modelos` baixa os que têm link.
