@@ -46,7 +46,7 @@ const resposta = (d: unknown) => ({ content: [{ type: "text" as const, text: JSO
 const erro = (e: unknown) => ({ content: [{ type: "text" as const, text: `Erro: ${e instanceof Error ? e.message : String(e)}` }], isError: true });
 const embrulhar = <A,>(f: (a: A) => Promise<unknown>) => async (a: A) => { try { return resposta(await f(a)); } catch (e) { return erro(e); } };
 
-const servidor = new McpServer({ name: "painel-socorro-tcc", version: "0.2.0" }, {
+const servidor = new McpServer({ name: "painel-socorro-tcc", version: "0.3.0" }, {
   instructions:
     "Painel local do Socorro TCC (serviço de avaliação e revisão de trabalhos acadêmicos). Antes de agir, leia a skill do projeto " +
     "(.claude/skills/operar-painel). Regras: nunca escrever o trabalho pelo aluno; não dar preço, prazo nem prometer nota sem o Kawan; " +
@@ -129,6 +129,44 @@ servidor.registerTool("usar_modelo", {
 
 servidor.registerTool("buscar_revistas", { description: "Catálogo de revistas para artigos (aceita graduando, norma, tamanho, APC, link das diretrizes).", inputSchema: { busca: z.string() } },
   embrulhar(({ busca }) => api("GET", `/revistas?q=${encodeURIComponent(busca)}`)));
+
+servidor.registerTool("fontes_do_pedido", {
+  description: "Última checagem de referências do pedido, fontes já separadas para sugerir e arquivos que dá para ler (.docx, .txt, .md).",
+  inputSchema: { pedido: id },
+}, embrulhar(({ pedido }) => api("GET", `/pedidos/${pedido}/fontes`)));
+
+servidor.registerTool("checar_referencias", {
+  description: "Confere se cada referência do trabalho existe (Crossref, OpenAlex, Open Library, DOI, ISBN) e se segue a NBR 6023. " +
+    "Passe o arquivo do pedido (lê a seção REFERÊNCIAS e cruza com as citações do texto) ou a lista colada. " +
+    "Status: encontrada, divergente (mostra o que a base registra) ou nao_encontrada (pedir comprovante ao cliente; nunca inventar dados).",
+  inputSchema: {
+    pedido: id,
+    arquivo: z.object({ pasta: z.enum(["cliente", "modelos", "trabalho"]), nome: z.string() }).optional(),
+    texto: z.string().optional().describe("Lista de referências colada, uma por parágrafo"),
+    corpo: z.string().optional().describe("Texto do trabalho, para cruzar citações e referências (opcional)"),
+  },
+}, embrulhar(({ pedido, ...resto }) => api("POST", `/pedidos/${pedido}/fontes/checar`, resto)));
+
+servidor.registerTool("pesquisar_fontes", {
+  description: "Pesquisa fontes acadêmicas reais (OpenAlex + Crossref, inclui SciELO), sem retratadas, ordenadas por confiabilidade. " +
+    "Só sugira ao Kawan o que vier daqui. Devolve também um link de busca do Google Acadêmico para ele abrir no navegador.",
+  inputSchema: {
+    busca: z.string().describe("Tema ou palavras-chave"),
+    anoMin: z.number().int().optional(), anoMax: z.number().int().optional(),
+    idioma: z.string().optional().describe("pt, en, es…"), tipo: z.enum(["artigo", "livro", "tese"]).optional(),
+    aberto: z.boolean().optional().describe("Só acesso aberto"),
+  },
+}, embrulhar(({ busca, ...f }) => api("GET", `/fontes/pesquisar?${new URLSearchParams({ q: busca, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])) })}`)));
+
+servidor.registerTool("sugerir_fonte", {
+  description: "Separa uma fonte encontrada em pesquisar_fontes para a lista de leitura do cliente. Aceita só DOI, id do OpenAlex (W…) ou ISBN: o painel busca os dados de novo na base, então referência inventada é recusada.",
+  inputSchema: { pedido: id, doi: z.string().optional(), openalex: z.string().optional(), isbn: z.string().optional(), nota: z.string().optional().describe("Por que essa leitura ajuda (uma frase para o cliente)") },
+}, embrulhar(({ pedido, ...resto }) => api("POST", `/pedidos/${pedido}/fontes/sugeridas`, resto)));
+
+servidor.registerTool("gerar_lista_de_leituras", {
+  description: "Gera entregas/fontes-sugeridas.docx com as fontes separadas, em ABNT. Não envia nada ao cliente: o Kawan confere antes.",
+  inputSchema: { pedido: id },
+}, embrulhar(({ pedido }) => api("POST", `/pedidos/${pedido}/fontes/documento`)));
 
 servidor.registerTool("registrar_entrega", {
   description: "Registra o que foi entregue (move o pedido para Entregue e fecha revisões abertas). Só depois de o Kawan aprovar.",

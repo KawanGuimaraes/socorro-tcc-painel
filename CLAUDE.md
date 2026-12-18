@@ -14,11 +14,13 @@ Aqui ficam:
   Pedidos, clientes, pagamentos, entregas, revisões, reclamações, agenda de posts, redes, Conexões e a
   área de trabalho de cada pedido (arquivos, modelos da instituição, checklist ABNT, parecer banca) e o
   auxiliar de escrita (`#/escrita`: checagem rápida sem IA, forma, clareza e reescrita, sempre com aceite do Kawan).
+  Na área de trabalho, a tela Fontes (`#/fontes/<id>`) checa as referências no Crossref, OpenAlex e Open Library
+  e pesquisa fontes para sugerir. Referência que a base não tem nunca é inventada; o Google Acadêmico entra só como link.
 - `bot-whatsapp/`: bot de triagem (Baileys). O painel liga o bot e mostra o QR; não rode os dois juntos.
 - `materiais/`: só os índices (`indice.csv`/`indice.md`) vão para o git. Os PDFs ficam em
   `materiais/biblioteca-modelos/arquivos/` (fora do git): `npm run baixar-modelos` baixa os que têm link.
 - `.mcp.json` + `painel/src/mcp.ts`: conector MCP que dá ao Claude Code as ferramentas do painel.
-- `.claude/skills/`: `operar-painel`, `auditoria-banca`, `revisao-abnt`.
+- `.claude/skills/`: `operar-painel`, `auditoria-banca`, `revisao-abnt`, `checagem-fontes`.
 
 ## Regras da marca (obrigatórias)
 

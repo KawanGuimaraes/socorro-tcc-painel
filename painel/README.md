@@ -14,6 +14,11 @@ Um painel que roda no seu computador (http://localhost:4500) para tocar o Socorr
 - **Área de trabalho do pedido**: pasta no seu computador (`cliente`, `modelos`, `trabalho`, `entregas`),
   modelos e manuais da instituição (da biblioteca em `materiais/`), revistas para artigo, checklist ABNT
   (NBR 14724, 10520, 6023) e parecer no formato banca com nota por critério, que vira página para PDF.
+- **Fontes** (dentro da área de trabalho): confere se cada referência do trabalho existe (Crossref,
+  OpenAlex, Open Library, DOI e ISBN), aponta o que diverge e os erros de forma da NBR 6023, cruza as
+  citações do texto com a lista e pesquisa fontes confiáveis (revisão por pares, DOI, SciELO, DOAJ,
+  citações; retratadas nunca). As escolhidas viram `entregas/fontes-sugeridas.docx`. O Google Acadêmico
+  não tem API: cada item tem um link que abre a busca no navegador.
 - **Conexões**: quem faz a triagem no WhatsApp (roteiro sem IA, IA ou desligado), a chave da IA
   (Gemini, Claude, OpenAI, OpenRouter ou Ollama, guardada cifrada no banco) e a chave do Claude Code.
 - **Redes e métricas**: seguidores e números dos últimos posts de cada rede, e um campo para anotar o
@@ -142,12 +147,15 @@ src/ia.ts             provedores de IA, chave cifrada, modo da triagem
 src/api-v1.ts         API do Claude Code (/api/v1) e rascunhos de resposta
 src/mcp.ts            conector MCP que o Claude Code usa (npm run mcp)
 src/trabalho.ts       área de trabalho: pastas, modelos, checklist e parecer
+src/fontes/           checagem e pesquisa de fontes: bases.ts (Crossref, OpenAlex, Open Library),
+                      abnt.ts (NBR 6023, citações), docx.ts (lê e grava .docx), index.ts
 src/baixar-modelos.ts baixa os PDFs da biblioteca de modelos (npm run baixar-modelos)
 src/redes/            instagram.ts, tiktok.ts, youtube.ts e agenda.ts (posts, publicação, métricas)
 public/               a interface (HTML, CSS e JavaScript puro, sem build)
 test/fluxo.test.ts    testes (npm run testar): pedidos, WhatsApp, IA, chaves, área de trabalho, /api/v1
+test/fontes.test.ts   checagem e pesquisa de fontes com as bases simuladas (sem internet)
 ```
 
 O que **não** foi testado de verdade (precisa das suas contas): a leitura do QR com o WhatsApp, a
-publicação e as métricas em cada rede e uma chamada real a cada IA. O resto (fluxo de pedidos,
+publicação e as métricas em cada rede uma chamada real a cada IA e as consultas reais ao Crossref, OpenAlex e Open Library (os testes usam respostas simuladas). O resto (fluxo de pedidos,
 importação das fichas do bot, agenda virando lembrete, área de trabalho, conector MCP, telas) foi testado.

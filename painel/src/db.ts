@@ -203,6 +203,33 @@ const MIGRACOES: string[] = [
     criado_em TEXT NOT NULL
   );
   `,
+  // 4: checagem e pesquisa de fontes
+  `
+  CREATE TABLE checagens_fontes (
+    id INTEGER PRIMARY KEY,
+    pedido_id INTEGER NOT NULL REFERENCES pedidos(id) ON DELETE CASCADE,
+    origem TEXT,
+    resultado_json TEXT NOT NULL,
+    autor TEXT NOT NULL,
+    criado_em TEXT NOT NULL
+  );
+  CREATE INDEX checagens_fontes_pedido ON checagens_fontes(pedido_id, criado_em);
+  CREATE TABLE fontes_sugeridas (
+    id INTEGER PRIMARY KEY,
+    pedido_id INTEGER NOT NULL REFERENCES pedidos(id) ON DELETE CASCADE,
+    chave TEXT NOT NULL,
+    obra_json TEXT NOT NULL,
+    nota TEXT,
+    autor TEXT NOT NULL,
+    criado_em TEXT NOT NULL,
+    UNIQUE (pedido_id, chave)
+  );
+  CREATE TABLE fontes_cache (
+    url TEXT PRIMARY KEY,
+    corpo TEXT NOT NULL,
+    em TEXT NOT NULL
+  );
+  `,
 ];
 
 fs.mkdirSync(PASTA_DADOS, { recursive: true });

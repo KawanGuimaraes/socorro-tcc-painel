@@ -21,6 +21,7 @@ import * as instagram from "./redes/instagram.js";
 import * as tiktok from "./redes/tiktok.js";
 import * as youtube from "./redes/youtube.js";
 import { assinar } from "./sse.js";
+import * as F from "./fontes/index.js";
 import * as T from "./trabalho.js";
 import * as W from "./whatsapp.js";
 
@@ -139,6 +140,14 @@ const ROTAS: Rota[] = [
   ["DELETE", /^\/api\/checklist\/(\d+)$/, (c) => { T.apagarItem(id(c)); return { ok: true }; }],
   ["POST", /^\/api\/pedidos\/(\d+)\/pareceres$/, async (c) => T.registrarParecer(id(c), await c.corpo(), "Kawan")],
   ["DELETE", /^\/api\/pareceres\/(\d+)$/, (c) => { T.apagarParecer(id(c)); return { ok: true }; }],
+  // ----------------------------------------------------------- fontes: checagem e pesquisa
+  ["GET", /^\/api\/pedidos\/(\d+)\/fontes$/, (c) => F.areaFontes(id(c))],
+  ["POST", /^\/api\/pedidos\/(\d+)\/fontes\/checar$/, async (c) => F.checarReferencias(id(c), await c.corpo(), "Kawan")],
+  ["GET", /^\/api\/fontes\/pesquisar$/, (c) => F.pesquisarFontes(c.url.searchParams.get("q") ?? "", F.lerFiltros(c.url.searchParams))],
+  ["POST", /^\/api\/pedidos\/(\d+)\/fontes\/sugeridas$/, async (c) => F.sugerirFonte(id(c), await c.corpo(), "Kawan")],
+  ["PATCH", /^\/api\/fontes\/sugeridas\/(\d+)$/, async (c) => { F.anotarSugerida(id(c), (await c.corpo()).nota); return { ok: true }; }],
+  ["DELETE", /^\/api\/fontes\/sugeridas\/(\d+)$/, (c) => { F.removerSugerida(id(c)); return { ok: true }; }],
+  ["POST", /^\/api\/pedidos\/(\d+)\/fontes\/documento$/, (c) => F.gerarDocumentoSugeridas(id(c))],
   ["GET", /^\/parecer\/(\d+)$/, (c) => {
     c.res.writeHead(200, { "content-type": "text/html; charset=utf-8", "x-frame-options": "DENY", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" });
     c.res.end(T.parecerHtml(id(c)));
@@ -177,7 +186,8 @@ const ROTAS: Rota[] = [
   }],
 
   // ----------------------------------------------------------- Conexões: IA, modo do atendente, API do Claude Code
-  ["GET", /^\/api\/conexoes$/, () => ({ ia: IA.resumoIa(), chaves: V1.listarChaves(), arquivoChave: path.relative(path.resolve(RAIZ_PAINEL, ".."), V1.ARQUIVO_CHAVE) })],
+  ["PUT", /^\/api\/conexoes\/fontes$/, async (c) => { F.salvarConfigFontes(await c.corpo()); return { ok: true }; }],
+  ["GET", /^\/api\/conexoes$/, () => ({ fontes: F.resumoConfigFontes(), ia: IA.resumoIa(), chaves: V1.listarChaves(), arquivoChave: path.relative(path.resolve(RAIZ_PAINEL, ".."), V1.ARQUIVO_CHAVE) })],
   ["PUT", /^\/api\/conexoes\/ia\/(\w+)$/, async (c) => { IA.salvarProvedor(c.params[0]!, await c.corpo()); return { ok: true }; }],
   ["DELETE", /^\/api\/conexoes\/ia\/(\w+)$/, async (c) => { IA.removerProvedor(c.params[0]!); await W.aplicarMotor(); return { ok: true }; }],
   ["POST", /^\/api\/conexoes\/ia\/(\w+)\/testar$/, (c) => IA.testarIa(c.params[0]!)],
@@ -280,7 +290,7 @@ export const servidor = http.createServer(async (req, res) => {
     });
     fs.createReadStream(final).pipe(res);
   } catch (e) {
-    const status = e instanceof N.ErroValidacao ? 400 : e instanceof ErroApi ? 502 : 500;
+    const status = e instanceof N.ErroValidacao ? 400 : e instanceof ErroApi || e instanceof F.ErroBase ? 502 : 500;
     if (status === 500) console.error("[painel]", e);
     const msg = e instanceof Error ? e.message : String(e);
     if (!res.headersSent) json(res, status, url.pathname.startsWith("/api/v1") ? { ok: false, erro: status === 400 ? "invalido" : "erro", mensagem: msg } : { erro: msg });

@@ -31,6 +31,7 @@ de `painel/dados/chave-claude-code.txt`).
 - `listar_pedidos`, `ver_pedido`, `atualizar_pedido` (etapa, prazos, valor quando o Kawan disser),
   `anotar`, `registrar_entrega`, `abrir_revisao`, `pendencias`.
 - Pagamentos e reclamações: só registre com valores e fatos que o Kawan der. Não invente.
-- Para o trabalho em si (auditoria, ABNT), use as skills `auditoria-banca` e `revisao-abnt`.
+- Para o trabalho em si (auditoria, ABNT, fontes), use as skills `auditoria-banca`, `revisao-abnt` e
+  `checagem-fontes`.
 
 Ao terminar, diga ao Kawan em poucas linhas o que mudou no painel.

@@ -11,6 +11,7 @@ import { PASTA_DADOS } from "./config.js";
 import { aleatorio, sha256 } from "./cripto.js";
 import { agora, inserir, registrarHistorico, rodar, todos, um } from "./db.js";
 import * as N from "./negocio.js";
+import * as F from "./fontes/index.js";
 import * as T from "./trabalho.js";
 import * as W from "./whatsapp.js";
 
@@ -137,6 +138,16 @@ export const ROTAS_V1: RotaV1[] = [
   ["PATCH", /^\/api\/v1\/checklist\/(\d+)$/, async ({ params, corpo }) => { T.marcarItem(Number(params[0]), await corpo()); return { ok: true }; }, "Marca item do checklist {feito: true|false, observacao}."],
   ["GET", /^\/api\/v1\/modelos$/, ({ q }) => ({ ok: true, modelos: T.buscarModelos(q.get("q") ?? "").slice(0, 80) }), "Biblioteca de modelos e manuais. ?q=instituição"],
   ["POST", /^\/api\/v1\/pedidos\/(\d+)\/modelos$/, async ({ params, corpo }) => ({ ok: true, arquivo: T.usarModelo(Number(params[0]), String((await corpo()).arquivo ?? "")) }), "Copia um modelo da biblioteca para a pasta do pedido {arquivo: caminho devolvido em /modelos}."],
+  ["GET", /^\/api\/v1\/pedidos\/(\d+)\/fontes$/, ({ params }) => ({ ok: true, ...F.areaFontes(Number(params[0])) }),
+    "Fontes do pedido: última checagem de referências, fontes separadas para sugerir e arquivos que dá para ler (.docx, .txt, .md)."],
+  ["POST", /^\/api\/v1\/pedidos\/(\d+)\/fontes\/checar$/, async ({ params, corpo, quem }) => ({ ok: true, ...(await F.checarReferencias(Number(params[0]), await corpo(), quem)) }),
+    "Checa as referências {texto: lista colada | arquivo: {pasta, nome}, corpo: texto do trabalho (opcional, para cruzar citações)}. Cada uma volta encontrada, divergente ou nao_encontrada, com avisos da NBR 6023."],
+  ["GET", /^\/api\/v1\/fontes\/pesquisar$/, ({ q }) => F.pesquisarFontes(q.get("q") ?? "", F.lerFiltros(q)).then((r) => ({ ok: true, ...r })),
+    "Pesquisa fontes reais (OpenAlex + Crossref), ordenadas por confiabilidade. ?q=tema&anoMin&anoMax&idioma=pt&tipo=artigo|livro|tese&aberto=1"],
+  ["POST", /^\/api\/v1\/pedidos\/(\d+)\/fontes\/sugeridas$/, async ({ params, corpo, quem }) => ({ ok: true, ...(await F.sugerirFonte(Number(params[0]), await corpo(), quem)) }),
+    "Separa uma fonte para a lista de leitura {doi | openalex | isbn, nota}. Os dados são buscados de novo na base."],
+  ["POST", /^\/api\/v1\/pedidos\/(\d+)\/fontes\/documento$/, ({ params }) => ({ ok: true, ...F.gerarDocumentoSugeridas(Number(params[0])) }),
+    "Gera entregas/fontes-sugeridas.docx com as fontes separadas (não envia ao cliente)."],
   ["GET", /^\/api\/v1\/revistas$/, ({ q }) => ({ ok: true, revistas: T.buscarRevistas(q.get("q") ?? "") }), "Catálogo de revistas (para artigos). ?q=área, norma ou nome"],
   ["POST", /^\/api\/v1\/pedidos\/(\d+)\/entregas$/, async ({ params, corpo }) => ({ ok: true, id: N.registrarEntrega(Number(params[0]), await corpo()) }), "Registra entrega {descricao, arquivo}. Move o pedido para Entregue e fecha revisões abertas."],
   ["POST", /^\/api\/v1\/pedidos\/(\d+)\/revisoes$/, async ({ params, corpo }) => ({ ok: true, id: N.abrirRevisao(Number(params[0]), await corpo()) }), "Abre rodada de revisão {descricao, prazo}."],

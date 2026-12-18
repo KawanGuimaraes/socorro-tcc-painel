@@ -17,6 +17,8 @@ Base: NBR 14724 (trabalhos acadêmicos), NBR 10520 (citações), NBR 6023 (refer
    títulos numerados, sumário e listas batendo com o corpo, elementos pré-textuais.
 3. Citações × referências: toda citação aparece nas referências e vice-versa; ordem alfabética; padrão
    da NBR 6023. Aponte o que falta (ex.: página da citação direta) em vez de inventar dados.
+   Use `checar_referencias` (skill `checagem-fontes`) para conferir se cada referência existe e cruzar
+   com as citações do texto.
 4. Folha de rosto e ficha catalográfica: preencha só com os dados que o cliente deu; a ficha oficial,
    quando a instituição exige, é da biblioteca dela.
 5. Gere duas versões em `entregas/` quando o Kawan aprovar: uma limpa e uma com as alterações marcadas.

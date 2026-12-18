@@ -111,6 +111,10 @@ function aoClicar(raiz, acoes) {
   });
 }
 
+// Referência ABNT em trechos (o título em negrito vem marcado pelo servidor).
+const abntHtml = (trechos) => cru((trechos ?? []).map((t) => (t.negrito ? `<b>${esc(t.t)}</b>` : esc(t.t))).join(""));
+const seloConf = (c) => (!c ? "" : html`<span class="etq ${c.nivel === "alta" ? "ok" : c.nivel === "media" ? "alerta" : "erro"}" title="${c.motivos.join(", ")}">confiabilidade ${c.nivel === "media" ? "média" : c.nivel}</span>`);
+
 // ------------------------------------------------------------------ etapas
 let ETAPAS = [];
 const COR_ETAPA = { lead: "#6b7280", orcamento: "#3e63dd", pago: "#0f766e", em_andamento: "#a15c07", entregue: "#7c3aed", revisao: "#d97706", concluido: "#15803d", perdido: "#c0262d" };
@@ -524,7 +528,7 @@ const TELAS = {
       html: html`
         <div class="topo"><div class="linha">${avatar(c.nome, 40)}<div><h1>Área de trabalho · ${c.nome || "Cliente"}</h1>
           <p class="mudo pequeno">Pedido #${p.id} · ${p.titulo || p.tipo_trabalho || "sem título"} · ${c.instituicao || "instituição não informada"} · ${seloEtapa(p.etapa)}</p></div></div>
-          <div class="acoes"><a class="botao" href="#/pedido/${p.id}">Voltar ao pedido</a><a class="botao" href="#/escrita?pedido=${p.id}">✍️ Auxiliar de escrita</a><button data-acao="abrir-pasta">📂 Abrir pasta</button></div></div>
+          <div class="acoes"><a class="botao" href="#/pedido/${p.id}">Voltar ao pedido</a><a class="botao" href="#/fontes/${p.id}">📚 Fontes</a><a class="botao" href="#/escrita?pedido=${p.id}">✍️ Auxiliar de escrita</a><button data-acao="abrir-pasta">📂 Abrir pasta</button></div></div>
         <div class="nota info" style="margin-bottom:14px">Pasta no seu computador: <code>${t.pasta}</code><br>
           <b>Com o Claude Code</b> aberto na pasta do painel, peça por exemplo: <i>"${prompt}"</i> <button class="mini" data-acao="copiar" data-texto="${prompt}">Copiar pedido</button></div>
         <div class="grade g2" style="align-items:start">
@@ -596,6 +600,111 @@ const TELAS = {
   // ================================================================ AUXILIAR DE ESCRITA (public/escrita.js)
   escrita: (_, params) => telaEscrita(params, { html, cru, api, get, aviso }),
 
+  // ================================================================ FONTES: checagem e pesquisa
+  async fontes(id) {
+    const [d, f] = await Promise.all([get(`/api/pedidos/${id}`), get(`/api/pedidos/${id}/fontes`)]);
+    const p = d.pedido, c = d.cliente;
+    const ch = f.ultimaChecagem;
+    const STATUS = { encontrada: ["ok", "encontrada"], divergente: ["alerta", "divergente"], nao_encontrada: ["erro", "não encontrada"], nao_consultada: ["", "não consultada"] };
+    const prompt = `No pedido #${p.id}, use checar_referencias no arquivo mais recente da pasta trabalho (ou cliente) e me mostre as referências divergentes e não encontradas. Depois pesquise fontes confiáveis sobre o tema com pesquisar_fontes e me sugira até 5, sem separar nada antes do meu ok. Siga a skill checagem-fontes.`;
+    const filtroAtual = sessionStorage.getItem(`fontes-filtro-${id}`) || "todas";
+    const refs = ch ? ch.referencias.filter((r) => filtroAtual === "todas" || (filtroAtual === "avisos" ? r.avisos.length : r.status === filtroAtual)) : [];
+    return {
+      html: html`
+        <div class="topo"><div class="linha">${avatar(c.nome, 40)}<div><h1>Fontes · ${c.nome || "Cliente"}</h1>
+          <p class="mudo pequeno">Pedido #${p.id} · ${p.titulo || p.tipo_trabalho || "sem título"} · ${c.instituicao || "instituição não informada"}</p></div></div>
+          <div class="acoes"><a class="botao" href="#/trabalho/${p.id}">Voltar à área de trabalho</a></div></div>
+        <div class="nota info" style="margin-bottom:14px">As referências são conferidas no Crossref, OpenAlex (inclui SciELO e DOAJ) e Open Library. O Google Acadêmico abre no seu navegador pelo link de cada item. Nada aqui é inventado: o que a base não tem fica "não encontrada" para você pedir o comprovante ao cliente.<br>
+          <b>Com o Claude Code:</b> <i>"${prompt}"</i> <button class="mini" data-acao="copiar" data-texto="${prompt}">Copiar pedido</button></div>
+        <div class="grade g2" style="align-items:start">
+          <div class="pilha">
+            <div class="cartao"><h2>Checar referências do trabalho</h2>
+              <form class="form" id="checar">
+                ${f.arquivosLegiveis.length ? html`<label>Ler do arquivo <select name="arquivo"><option value="">(colar a lista abaixo)</option>${f.arquivosLegiveis.map((a) => html`<option value="${a.pasta}|${a.nome}">${a.pasta}\\${a.nome}</option>`)}</select>
+                  <span class="mini mudo">Lê a seção REFERÊNCIAS do .docx e cruza com as citações do texto.</span></label>` : html`<p class="mini mudo">Suba o trabalho em .docx na área de trabalho para ler direto do arquivo.</p>`}
+                <label>Ou cole a lista (uma referência por parágrafo) <textarea name="texto" rows="6" placeholder="SILVA, João. Título do livro. São Paulo: Atlas, 2019."></textarea></label>
+                <details><summary class="mini">Colar também o texto do trabalho (para cruzar citações)</summary><textarea name="corpo" rows="5" placeholder="Texto com as citações (SILVA, 2019)…"></textarea></details>
+                <div><button class="primario">Checar</button> <span class="mini mudo">Pode levar um minuto com listas grandes.</span></div>
+              </form>
+            </div>
+            ${ch ? html`<div class="cartao"><h2>Resultado <span class="mini mudo">${ch.origem} · ${dataHora(ch.checadoEm)} · ${ch.autor}</span></h2>
+              <div class="linha" style="flex-wrap:wrap;gap:6px;margin-bottom:10px">
+                ${[["todas", `todas (${ch.totais.referencias})`, ""], ["encontrada", `encontradas (${ch.totais.encontradas})`, "ok"], ["divergente", `divergentes (${ch.totais.divergentes})`, "alerta"], ["nao_encontrada", `não encontradas (${ch.totais.naoEncontradas})`, "erro"], ["avisos", `com avisos ABNT (${ch.totais.comAvisos})`, "info"]].map(([k, n, cor]) => html`<button class="mini ${filtroAtual === k ? "primario" : ""}" data-acao="filtro" data-filtro="${k}">${filtroAtual === k ? n : html`<span class="etq ${cor}" style="background:none;padding:0">${n}</span>`}</button>`)}
+                ${ch.totais.naoConsultadas ? html`<span class="etq alerta">${ch.totais.naoConsultadas} sem consulta: as bases não responderam, cheque de novo</span>` : ""}
+                ${ch.totais.retratadas ? html`<span class="etq erro">${ch.totais.retratadas} retratada(s)!</span>` : ""}
+              </div>
+              ${refs.length ? refs.map((r) => html`<div style="border-top:1px solid var(--linha);padding:10px 0">
+                <div class="linha entre" style="align-items:start;gap:8px"><div><span class="mini mudo">${r.ordem}.</span> ${r.texto}</div><span class="etq ${STATUS[r.status][0]}">${STATUS[r.status][1]}</span></div>
+                ${r.observacao ? html`<div class="mini" style="color:var(--erro);margin-top:4px">${r.observacao}</div>` : ""}
+                ${r.diferencas.length ? html`<ul class="mini" style="margin:4px 0 0 18px;color:var(--alerta)">${r.diferencas.map((x) => html`<li>${x}</li>`)}</ul>` : ""}
+                ${r.avisos.length ? html`<ul class="mini" style="margin:4px 0 0 18px">${r.avisos.map((a) => html`<li>ABNT ${a.regra}: ${a.texto}</li>`)}</ul>` : ""}
+                ${r.abnt ? html`<div class="mini" style="margin-top:6px;background:var(--rebaixo);padding:6px 8px;border-radius:8px"><span class="mudo">Como a base registra (ABNT):</span><br>${abntHtml(r.abnt)} ${seloConf(r.confiabilidade)}</div>` : ""}
+                <div class="mini" style="margin-top:4px">${r.obra?.doi ? html`<a href="https://doi.org/${r.obra.doi}" target="_blank" rel="noreferrer">abrir DOI</a> · ` : r.obra?.url ? html`<a href="${r.obra.url}" target="_blank" rel="noreferrer">abrir</a> · ` : ""}<a href="${r.linkScholar}" target="_blank" rel="noreferrer">Ver no Google Acadêmico ↗</a></div>
+              </div>`) : html`<p class="vazio">Nada neste filtro.</p>`}
+              ${ch.citacoes ? html`<h3 style="margin-top:14px">Citações × referências <span class="mini mudo">${ch.citacoes.totalCitacoes} citações no texto</span></h3>
+                ${ch.citacoes.semReferencia.length ? html`<p class="pequeno"><b>Citadas no texto, mas fora da lista:</b></p><ul class="mini" style="margin-left:18px">${ch.citacoes.semReferencia.map((x) => html`<li>${x.autor}, ${x.ano} <span class="mudo">${x.trecho}</span></li>`)}</ul>` : html`<p class="mini mudo">Toda citação encontrada tem referência.</p>`}
+                ${ch.citacoes.naoCitadas.length ? html`<p class="pequeno"><b>Na lista, mas não achei citação no texto:</b></p><ul class="mini" style="margin-left:18px">${ch.citacoes.naoCitadas.map((x) => html`<li>${x}</li>`)}</ul>` : ""}
+                ${ch.citacoes.diretasSemPagina.length ? html`<p class="pequeno"><b>Citação direta sem página:</b></p><ul class="mini" style="margin-left:18px">${ch.citacoes.diretasSemPagina.map((x) => html`<li>${x}</li>`)}</ul>` : ""}
+                <p class="mini mudo">Conferência automática por sobrenome e ano: confira os casos apontados no texto.</p>` : ""}
+            </div>` : ""}
+          </div>
+          <div class="pilha">
+            <div class="cartao"><h2>Pesquisar fontes para sugerir</h2>
+              <form class="form" id="pesquisar">
+                <label>Tema ou palavras-chave <input name="q" required placeholder="evasão escolar ensino médio" value="${sessionStorage.getItem(`fontes-q-${id}`) ?? (p.titulo || "")}"></label>
+                <div class="lado"><label>De (ano) <input name="anoMin" inputmode="numeric" placeholder="${new Date().getFullYear() - 10}"></label><label>Até <input name="anoMax" inputmode="numeric"></label></div>
+                <div class="lado"><label>Idioma <select name="idioma"><option value="">qualquer</option><option value="pt">português</option><option value="en">inglês</option><option value="es">espanhol</option></select></label>
+                  <label>Tipo <select name="tipo"><option value="">qualquer</option><option value="artigo">artigo</option><option value="livro">livro / capítulo</option><option value="tese">tese / dissertação</option></select></label></div>
+                <label class="check"><input type="checkbox" name="aberto" value="1"> Só acesso aberto (o cliente consegue ler de graça)</label>
+                <div><button class="primario">Pesquisar</button></div>
+              </form>
+              <div id="res-pesquisa"></div>
+            </div>
+            <div class="cartao"><h2>Separadas para o cliente <span class="mini mudo">${f.sugeridas.length}</span></h2>
+              ${f.sugeridas.length ? f.sugeridas.map((s) => html`<div style="border-top:1px solid var(--linha);padding:8px 0">
+                <div class="mini">${abntHtml(s.abnt)} ${seloConf(s.confiabilidade)}</div>
+                <form class="form nota-sugerida linha" data-id="${s.id}" style="margin-top:4px"><input name="nota" value="${s.nota ?? ""}" placeholder="Por que ler (vai para o cliente)" style="flex:1"><button class="mini">Salvar</button><button type="button" class="discreto mini perigo" data-acao="tirar" data-id="${s.id}">✕</button></form>
+              </div>`) : html`<p class="vazio">Nenhuma ainda. Pesquise ao lado e clique em "Separar".</p>`}
+              ${f.sugeridas.length ? html`<div style="margin-top:10px"><button class="primario" data-acao="gerar-doc">Gerar lista de leituras (.docx)</button> <span class="mini mudo">vai para entregas\\, sem enviar ao cliente</span></div><div id="doc-gerado"></div>` : ""}
+            </div>
+          </div>
+        </div>`,
+      montar(el) {
+        const r = () => desenhar();
+        aoEnviar(el, "#checar", (x) => {
+          const [pasta, ...nome] = String(x.arquivo || "").split("|");
+          aviso("Checando nas bases… pode levar um minuto.");
+          return api("POST", `/api/pedidos/${id}/fontes/checar`, { texto: x.texto, corpo: x.corpo, arquivo: x.texto?.trim() || !x.arquivo ? null : { pasta, nome: nome.join("|") } });
+        }, (res) => { aviso(`${res.totais.referencias} referências checadas`); sessionStorage.setItem(`fontes-filtro-${id}`, "todas"); r(); });
+        aoEnviar(el, "#pesquisar", async (x) => {
+          sessionStorage.setItem(`fontes-q-${id}`, x.q);
+          const q = new URLSearchParams(Object.entries(x).filter(([, v]) => v));
+          const res = await get(`/api/fontes/pesquisar?${q}`);
+          el.querySelector("#res-pesquisa").innerHTML = html`
+            <p class="mini" style="margin-top:10px">${res.resultados.length} resultados, dos mais confiáveis para os menos. <a href="${res.linkScholar}" target="_blank" rel="noreferrer">Ver esta busca no Google Acadêmico ↗</a></p>
+            ${res.avisos.map((a) => html`<div class="nota mini">${a}</div>`)}
+            ${res.resultados.map((o) => html`<div style="border-top:1px solid var(--linha);padding:8px 0">
+              <div class="mini">${abntHtml(o.abnt)}</div>
+              <div class="mini mudo" style="margin-top:3px">${seloConf(o.confiabilidade)} ${o.confiabilidade.motivos.join(" · ")}</div>
+              <div class="mini" style="margin-top:3px">${o.obra.doi ? html`<a href="https://doi.org/${o.obra.doi}" target="_blank" rel="noreferrer">abrir</a> · ` : o.obra.url ? html`<a href="${o.obra.url}" target="_blank" rel="noreferrer">abrir</a> · ` : ""}<a href="${o.linkScholar}" target="_blank" rel="noreferrer">Google Acadêmico ↗</a>
+                · <button class="mini" data-acao="separar" data-doi="${o.obra.doi ?? ""}" data-openalex="${o.obra.openalexId ?? ""}" data-isbn="${o.obra.isbn ?? ""}">Separar para o cliente</button></div>
+            </div>`)}`.s;
+        });
+        aoEnviar(el, ".nota-sugerida", (x, form) => api("PATCH", `/api/fontes/sugeridas/${form.dataset.id}`, { nota: x.nota }), () => aviso("Salvo"));
+        aoClicar(el, {
+          filtro: async (b) => { sessionStorage.setItem(`fontes-filtro-${id}`, b.dataset.filtro); r(); },
+          separar: async (b) => { await api("POST", `/api/pedidos/${id}/fontes/sugeridas`, { doi: b.dataset.doi, openalex: b.dataset.openalex, isbn: b.dataset.isbn }); aviso("Fonte separada"); b.textContent = "✓ separada"; setTimeout(r, 600); },
+          tirar: async (b) => { await api("DELETE", `/api/fontes/sugeridas/${b.dataset.id}`); r(); },
+          "gerar-doc": async () => {
+            const g = await api("POST", `/api/pedidos/${id}/fontes/documento`);
+            el.querySelector("#doc-gerado").innerHTML = html`<div class="nota" style="margin-top:8px">Lista salva em <a href="/api/pedidos/${id}/arquivos/entregas/${encodeURIComponent(g.nome)}?baixar=1">entregas\\${g.nome}</a> com ${g.fontes} fontes. Confira antes de mandar ao cliente.</div>`.s;
+          },
+          copiar: async (b) => { await navigator.clipboard.writeText(b.dataset.texto); aviso("Copiado"); },
+        });
+      },
+    };
+  },
+
   // ================================================================ CONEXÕES (IA, atendente, Claude Code)
   async conexoes() {
     const c = await get("/api/conexoes");
@@ -622,6 +731,12 @@ const TELAS = {
               ${p.salvo ? html`<button type="button" class="mini" data-acao="testar" data-id="${p.id}">Testar</button>${ia.ativo !== p.id ? html`<button type="button" class="mini" data-acao="ativar" data-id="${p.id}">Usar esta</button>` : ""}<button type="button" class="discreto mini perigo" data-acao="remover" data-id="${p.id}" data-confirmar="Apagar a chave de ${p.nome}?">Apagar</button>` : ""}</div>
           </form>`)}</div>
         </div>
+        <form class="cartao form" id="cfg-fontes" style="margin-top:14px"><h2>Bases de fontes (Crossref e OpenAlex)</h2>
+          <p class="pequeno fraco" style="margin-top:-6px">Funcionam sem cadastro. Com um e-mail de contato, o Crossref e o OpenAlex põem as consultas numa fila mais rápida. O Google Acadêmico não tem API: ele abre no navegador pelos links da tela Fontes.</p>
+          <div class="lado"><label>E-mail de contato (opcional) <input name="email" type="email" value="${c.fontes?.email ?? ""}" placeholder="contato@exemplo.com"></label>
+            <label>Chave do OpenAlex (opcional) <input name="chaveOpenalex" type="password" autocomplete="off" placeholder="${c.fontes?.chaveOpenalex ? `${c.fontes.chaveOpenalex} (deixe vazio para manter)` : "só se você criou uma em openalex.org"}"></label></div>
+          <div><button class="primario mini">Salvar</button></div>
+        </form>
         <div class="cartao" style="margin-top:14px"><h2>Claude Code</h2>
           <p class="pequeno">O Claude Code conversa com o painel pelo conector MCP (já configurado no <code>.mcp.json</code> do repositório). Ele precisa de uma chave: crie abaixo e ela é salva em <code>${c.arquivoChave}</code>, onde o conector lê sozinho.</p>
           <div class="nota mini">Use o Claude Code com você presente: peça "veja as conversas sem resposta e me sugira respostas" ou "faça a auditoria do pedido 12". Deixar a assinatura do Claude respondendo clientes sozinha 24 h não é permitido pelos termos da Anthropic; para isso existe o bot, com a IA acima.</div>
@@ -632,6 +747,7 @@ const TELAS = {
       montar(el) {
         el.querySelectorAll('input[name="modo"]').forEach((r) => r.addEventListener("change", async () => { try { await api("PUT", "/api/conexoes/atendente", { modo: r.value }); aviso("Triagem atualizada"); } catch (e) { aviso(e.message, true); } desenhar(); }));
         aoEnviar(el, ".provedor", (x, f) => api("PUT", `/api/conexoes/ia/${f.dataset.id}`, x), () => { aviso("Salvo"); desenhar(); });
+        aoEnviar(el, "#cfg-fontes", (x) => api("PUT", "/api/conexoes/fontes", x), () => { aviso("Salvo"); desenhar(); });
         aoClicar(el, {
           testar: async (b) => { aviso("Testando…"); const r = await api("POST", `/api/conexoes/ia/${b.dataset.id}/testar`); aviso(r.mensagem, !r.ok); },
           ativar: async (b) => { await api("POST", `/api/conexoes/ia/${b.dataset.id}/ativar`); aviso("IA em uso trocada"); desenhar(); },
@@ -799,7 +915,7 @@ async function desenhar() {
   if (nome === "pedidos" && arg === "novo") { nome = "pedidos/novo"; arg = undefined; }
   const f = TELAS[nome] ?? TELAS.inicio;
   const minha = ++desenhando;
-  document.querySelectorAll(".menu a[data-rota]").forEach((a) => a.classList.toggle("atual", a.dataset.rota === nome || (nome === "pedido" && a.dataset.rota === "pedidos") || (nome === "pedidos/novo" && a.dataset.rota === "pedidos") || (nome === "trabalho" && a.dataset.rota === "pedidos") || (nome === "cliente" && a.dataset.rota === "clientes")));
+  document.querySelectorAll(".menu a[data-rota]").forEach((a) => a.classList.toggle("atual", a.dataset.rota === nome || (nome === "pedido" && a.dataset.rota === "pedidos") || (nome === "pedidos/novo" && a.dataset.rota === "pedidos") || (nome === "trabalho" && a.dataset.rota === "pedidos") || (nome === "fontes" && a.dataset.rota === "pedidos") || (nome === "cliente" && a.dataset.rota === "clientes")));
   try {
     const r = await f(arg, new URLSearchParams(busca));
     if (minha !== desenhando) return;
