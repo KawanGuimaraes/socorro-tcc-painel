@@ -66,7 +66,10 @@ const buscadorFalso = async (url: string) => {
   if (u.host === "openlibrary.org" && u.pathname === "/api/books") {
     return resp(u.searchParams.get("bibkeys") === "ISBN:9788597010121" ? { "ISBN:9788597010121": LIVRO_OL } : {});
   }
-  if (u.host === "openlibrary.org") return resp({ docs: /metodologia/i.test(u.searchParams.get("q") ?? "") ? [{ ...LIVRO_OL, authors: undefined, author_name: ["Marina de Andrade Marconi"], first_publish_year: 2017, publisher: ["Atlas"], publish_place: ["São Paulo"] }] : [] });
+  if (u.host === "www.googleapis.com") {
+    return resp({ items: /Como elaborar projetos/i.test(u.searchParams.get("q") ?? "") ? [{ volumeInfo: { title: "Como elaborar projetos de pesquisa", authors: ["Antonio Carlos Gil"], publisher: "Atlas", publishedDate: "2017", industryIdentifiers: [{ type: "ISBN_13", identifier: "9788597012613" }] } }] : [] });
+  }
+  if (u.host === "openlibrary.org") return resp({ docs: /metodologia/i.test(u.searchParams.get("q") ?? u.searchParams.get("title") ?? "") ? [{ ...LIVRO_OL, authors: undefined, author_name: ["Marina de Andrade Marconi"], first_publish_year: 2017, publisher: ["Atlas"], publish_place: ["São Paulo"] }] : [] });
   return resp({}, 404);
 };
 B.definirBuscador(buscadorFalso);
@@ -88,6 +91,8 @@ describe("referência ABNT", () => {
 
   it("usa et al. a partir de quatro autores", () => {
     assert.equal(A.autoresAbnt([{ sobrenome: "A" }, { sobrenome: "B" }, { sobrenome: "C" }, { sobrenome: "D" }]), "A et al.");
+    const o = { titulo: "Título", autores: [{ sobrenome: "A" }, { sobrenome: "B" }, { sobrenome: "C" }, { sobrenome: "D" }], tipo: "livro" as const, base: "openlibrary" as const, editora: "Atlas", local: "São Paulo", ano: 2000 };
+    assert.equal(A.textoDe(A.referenciaAbnt(o)), "A et al. Título. São Paulo: Atlas, 2000.");
     assert.equal(A.autoresAbnt([{ sobrenome: "Silva", nome: "Ana" }, { sobrenome: "Souza" }]), "SILVA, Ana; SOUZA");
   });
 
@@ -125,6 +130,7 @@ describe("lista de referências", () => {
     const [livro, artigo] = A.separarReferencias(LISTA);
     const pl = A.extrairPartes(livro!);
     assert.equal(pl.isbn, "9788597010121");
+    assert.equal(pl.titulo, "Fundamentos de metodologia científica");
     assert.equal(pl.ano, 2017);
     assert.deepEqual(pl.sobrenomes, ["MARCONI", "LAKATOS"]);
     assert.equal(A.extrairPartes(artigo!).doi, "10.1590/s1517-97022013000100001");
@@ -164,6 +170,13 @@ describe("checagem nas bases", () => {
     assert.equal(F.ultimaChecagem(id)?.totais.naoEncontradas, 1);
   });
 
+  it("livro brasileiro sem ISBN é achado no Google Livros pelo título e autor", async () => {
+    const r = await F.checarUma("GIL, Antonio Carlos. Como elaborar projetos de pesquisa. 6. ed. São Paulo: Atlas, 2017.", 1);
+    assert.equal(r.status, "encontrada");
+    assert.equal(r.obra?.base, "googlebooks");
+    assert.equal(F.textoDe(r.abnt!), "GIL, Antonio Carlos. Como elaborar projetos de pesquisa. [S. l.]: Atlas, 2017.");
+  });
+
   it("DOI inexistente vira observação", async () => {
     const r = await F.checarUma("SILVA, Ana. Algo. Revista Y, v. 1, n. 2, p. 3-4, 2020. DOI: 10.9999/nao-existe.", 1);
     assert.equal(r.status, "nao_encontrada");
@@ -174,7 +187,7 @@ describe("checagem nas bases", () => {
     const id = N.criarPedido({ cliente: { nome: "Fábio" } });
     B.definirBuscador(async () => { throw new Error("sem rede"); });
     try {
-      const r = await F.checarReferencias(id, { texto: "GIL, Antonio Carlos. Como elaborar projetos de pesquisa. São Paulo: Atlas, 1991." }, "teste");
+      const r = await F.checarReferencias(id, { texto: "LAKATOS, Eva Maria. Um livro fora da internet. São Paulo: Atlas, 1991." }, "teste");
       assert.equal(r.referencias[0]!.status, "nao_consultada");
       assert.equal(r.totais.naoConsultadas, 1);
       await assert.rejects(() => F.pesquisarFontes("assunto novo", {}), /Sem resposta/);

@@ -77,7 +77,7 @@ export function referenciaAbnt(o: Obra, acesso = dataAcesso()): Trecho[] {
   const titulo = semPonto(limpar(o.titulo));
   const sub = semPonto(limpar(o.subtitulo));
   const ano = o.ano ? String(o.ano) : "[ano não informado]";
-  if (autores) add(`${semPonto(autores)}${autores.endsWith("et al.") ? "" : "."} `);
+  if (autores) add(`${semPonto(autores)}. `);
 
   if (o.tipo === "artigo" || (o.revista && o.tipo !== "livro")) {
     // Artigo: título sem destaque, revista em negrito.
@@ -128,7 +128,7 @@ export function separarReferencias(texto: string): string[] {
   return refs.map((r) => r.replace(/\s+/g, " ").trim()).filter((r) => r.length >= 15);
 }
 
-export type Partes = { doi?: string; isbn?: string; ano?: number; sobrenome?: string; sobrenomes: string[]; url?: string; online: boolean };
+export type Partes = { titulo?: string; doi?: string; isbn?: string; ano?: number; sobrenome?: string; sobrenomes: string[]; url?: string; online: boolean };
 
 export function extrairPartes(ref: string): Partes {
   const doi = ref.match(/\b(10\.\d{4,9}\/[^\s"<>]+?)(?=[.,;]?(?:\s|$))/)?.[1];
@@ -146,7 +146,10 @@ export function extrairPartes(ref: string): Partes {
   const cab = ref.split(/\.\s(?=[A-ZÀ-Ý0-9“"])/u)[0] ?? "";
   const sobrenomes = cab.split(";").map((a) => a.split(",")[0]!.trim()).filter((s) => s && s.length <= 60 && !/\d/.test(s));
   const url = ref.match(/https?:\/\/[^\s<>"]+[^\s<>".,;)]/)?.[0];
-  return { doi: doi?.replace(/[.)]+$/, ""), isbn: isbn && (isbn.length === 10 || isbn.length === 13) ? isbn : undefined, ano, sobrenome: sobrenomes[0], sobrenomes, url, online: !!url };
+  // Título: o trecho logo depois dos autores, até o ponto (ou os dois-pontos do subtítulo).
+  const depois = ref.slice(cab.length).replace(/^\.\s*/, "");
+  const titulo = depois.split(/[.:](?:\s|$)/u)[0]?.trim() || undefined;
+  return { titulo, doi: doi?.replace(/[.)]+$/, ""), isbn: isbn && (isbn.length === 10 || isbn.length === 13) ? isbn : undefined, ano, sobrenome: sobrenomes[0], sobrenomes, url, online: !!url };
 }
 
 export type Aviso = { regra: string; texto: string };

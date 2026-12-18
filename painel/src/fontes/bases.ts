@@ -3,6 +3,7 @@
  *   Crossref   api.crossref.org     artigos, livros e capítulos com DOI (inclui SciELO e revistas brasileiras)
  *   OpenAlex   api.openalex.org     250 mi de trabalhos, com citações, acesso aberto, DOAJ e retratações
  *   Open Library openlibrary.org    livros por ISBN ou título
+ *   Google Livros www.googleapis.com/books  catálogo de livros (bom para editoras brasileiras)
  *
  * O Google Acadêmico não tem API e não pode ser lido por programa (termos de uso); ele entra só como
  * link de busca que abre no navegador (ver linkScholar em abnt.ts).
@@ -223,9 +224,38 @@ export async function livroPorIsbn(isbn: string) {
   return x ? deOpenLibrary(x, isbn) : null;
 }
 
-export async function livrosPorReferencia(ref: string) {
-  const d = await pegarJson(`https://openlibrary.org/search.json?q=${encodeURIComponent(ref.replace(/https?:\/\/\S+/g, "").slice(0, 200))}&limit=3&fields=title,subtitle,author_name,first_publish_year,publisher,publish_place,isbn,key`);
+export async function livrosPorReferencia(ref: string, titulo?: string, autor?: string) {
+  const campos = "&limit=5&fields=title,subtitle,author_name,first_publish_year,publisher,publish_place,isbn,key";
+  const busca = titulo ? `title=${encodeURIComponent(titulo.slice(0, 150))}${autor ? `&author=${encodeURIComponent(autor)}` : ""}` : `q=${encodeURIComponent(ref.replace(/https?:\/\/\S+/g, "").slice(0, 200))}`;
+  const d = await pegarJson(`https://openlibrary.org/search.json?${busca}${campos}`);
   return ((d?.docs ?? []) as any[]).map((x) => deOpenLibrary(x));
+}
+
+// ------------------------------------------------------------------ Google Livros (livros, inclusive editoras brasileiras)
+
+function deGoogleLivros(x: any): Obra {
+  const v = x?.volumeInfo ?? {};
+  const isbn = (v.industryIdentifiers ?? []).find((i: any) => i.type === "ISBN_13")?.identifier ?? (v.industryIdentifiers ?? []).find((i: any) => i.type === "ISBN_10")?.identifier;
+  return {
+    titulo: limpo(v.title) ?? "(sem título)", subtitulo: limpo(v.subtitle),
+    autores: (v.authors ?? []).map((a: string) => separarNome(a)).filter((a: Autor) => a.sobrenome),
+    ano: Number(String(v.publishedDate ?? "").slice(0, 4)) || undefined,
+    tipo: "livro", editora: limpo(v.publisher), isbn, url: v.infoLink, idioma: v.language,
+    base: "googlebooks",
+  };
+}
+
+/** API pública do Google Livros (sem chave). Não é o Google Acadêmico: é o catálogo de livros. */
+export async function googleLivros(titulo: string, autor?: string) {
+  const q = `intitle:"${titulo.slice(0, 150).replace(/"/g, "")}"${autor ? `+inauthor:${autor.split(/\s+/).at(-1)}` : ""}`;
+  const d = await pegarJson(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q).replace(/%2B/g, "+")}&maxResults=3&printType=books`);
+  return ((d?.items ?? []) as any[]).map(deGoogleLivros);
+}
+
+export async function googleLivroPorIsbn(isbn: string) {
+  const d = await pegarJson(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}&maxResults=1`);
+  const x = d?.items?.[0];
+  return x ? { ...deGoogleLivros(x), isbn } : null;
 }
 
 // ------------------------------------------------------------------ confiabilidade

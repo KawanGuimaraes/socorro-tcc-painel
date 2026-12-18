@@ -15,7 +15,7 @@ Um painel que roda no seu computador (http://localhost:4500) para tocar o Socorr
   modelos e manuais da instituição (da biblioteca em `materiais/`), revistas para artigo, checklist ABNT
   (NBR 14724, 10520, 6023) e parecer no formato banca com nota por critério, que vira página para PDF.
 - **Fontes** (dentro da área de trabalho): confere se cada referência do trabalho existe (Crossref,
-  OpenAlex, Open Library, DOI e ISBN), aponta o que diverge e os erros de forma da NBR 6023, cruza as
+  OpenAlex, Open Library, Google Livros, DOI e ISBN), aponta o que diverge e os erros de forma da NBR 6023, cruza as
   citações do texto com a lista e pesquisa fontes confiáveis (revisão por pares, DOI, SciELO, DOAJ,
   citações; retratadas nunca). As escolhidas viram `entregas/fontes-sugeridas.docx`. O Google Acadêmico
   não tem API: cada item tem um link que abre a busca no navegador.

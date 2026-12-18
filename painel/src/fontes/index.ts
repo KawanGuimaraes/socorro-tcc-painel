@@ -2,7 +2,7 @@
  * Checagem e pesquisa de fontes de um pedido.
  *
  *  - checarReferencias: cada referência do trabalho é procurada nas bases (DOI, ISBN, Crossref, OpenAlex,
- *    Open Library) e recebe "encontrada", "divergente" ou "nao_encontrada", mais os avisos de forma da
+ *    Open Library, Google Livros) e recebe "encontrada", "divergente" ou "nao_encontrada", mais os avisos de forma da
  *    NBR 6023 e o cruzamento das citações do texto com a lista.
  *  - pesquisarFontes: busca por tema, só com resultados que existem nas bases, ordenados por confiabilidade.
  *  - sugerirFonte: guarda uma fonte para a lista de leitura do cliente. Só aceita DOI, id do OpenAlex ou
@@ -79,19 +79,20 @@ export async function checarUma(ref: string, ordem: number, anterior?: string): 
     else if (!erros.length) notas.push(`O DOI ${partes.doi} não existe no Crossref.`);
   }
   if (partes.isbn) {
-    const o = await tentar(() => B.livroPorIsbn(partes.isbn!), erros);
+    const o = (await tentar(() => B.livroPorIsbn(partes.isbn!), erros)) ?? (await tentar(() => B.googleLivroPorIsbn(partes.isbn!), erros));
     if (o) candidatos.push(o);
   }
   if (melhor()?.c.status !== "encontrada") candidatos.push(...((await tentar(() => B.crossrefPorReferencia(ref), erros)) ?? []));
   if (melhor()?.c.status !== "encontrada") candidatos.push(...((await tentar(() => B.openalexPorReferencia(ref), erros)) ?? []));
   const pareceLivro = !/\bv\.\s*\d|\bn\.\s*\d/.test(ref) && !partes.doi;
-  if (pareceLivro && melhor()?.c.status !== "encontrada") candidatos.push(...((await tentar(() => B.livrosPorReferencia(ref), erros)) ?? []));
+  if (pareceLivro && melhor()?.c.status !== "encontrada") candidatos.push(...((await tentar(() => B.livrosPorReferencia(ref, partes.titulo, partes.sobrenome), erros)) ?? []));
+  if (pareceLivro && partes.titulo && melhor()?.c.status !== "encontrada") candidatos.push(...((await tentar(() => B.googleLivros(partes.titulo!, partes.sobrenome), erros)) ?? []));
 
   const m = melhor();
   const linkScholar = A.linkScholar(ref.replace(/https?:\/\/\S+/g, "").replace(/Dispon[ií]vel em:.*$/i, "").slice(0, 250));
   if (!m || m.c.status === "nao_encontrada") {
     const semConsulta = erros.length > 0 && !candidatos.length && !notas.length;
-    const obs = [...notas, ...(semConsulta ? [`Não deu para consultar as bases: ${[...new Set(erros)].join(" ")}`] : [])];
+    const obs = [...notas, ...(semConsulta ? [`Não deu para consultar as bases: ${[...new Set(erros)].join(" ")}`] : erros.length ? [`Algumas bases não responderam (${[...new Set(erros)].join(" ")}); vale checar de novo mais tarde.`] : [])];
     return { ordem, texto: ref, status: semConsulta ? "nao_consultada" : "nao_encontrada", diferencas: [], avisos, linkScholar, observacao: obs.join(" ") || undefined };
   }
   let obra = m.o;
