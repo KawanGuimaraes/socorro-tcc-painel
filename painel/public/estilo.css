@@ -46,6 +46,7 @@ h1 { font-size: 22px; } h2 { font-size: 16px; } h3 { font-size: 14px; }
 .menu a:hover { background: var(--rebaixo); color: var(--tinta); }
 .menu a.atual { background: var(--acao-suave); color: var(--tinta); font-weight: 600; }
 .menu .selo { margin-left: auto; }
+.menu .grupo-menu { margin: 14px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--tinta-3, var(--tinta-2)); opacity: .75; }
 .menu .rodape { margin-top: auto; padding: 12px 8px 0; display: grid; gap: 8px; }
 main { min-width: 0; padding: 22px 28px 60px; }
 .topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
@@ -55,6 +56,7 @@ main { min-width: 0; padding: 22px 28px 60px; }
   .casca { grid-template-columns: 1fr; }
   .menu { position: static; height: auto; flex-direction: row; flex-wrap: wrap; padding: 10px; }
   .marca { padding: 4px 8px; width: 100%; }
+  .menu .grupo-menu { display: none; }
   .menu .rodape { margin: 0; padding: 0; display: flex; gap: 4px; }
   .menu .rodape a { display: none; }
   main { padding: 16px; }

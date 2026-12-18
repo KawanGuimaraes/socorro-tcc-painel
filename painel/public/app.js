@@ -517,6 +517,7 @@ const TELAS = {
 
   // ================================================================ ÁREA DE TRABALHO DO PEDIDO
   async trabalho(id) {
+    if (!id) return escolherPedido("Área de trabalho", "trabalho", "Arquivos, modelos da instituição, checklist e parecer de cada pedido.");
     const [d, t] = await Promise.all([get(`/api/pedidos/${id}`), get(`/api/pedidos/${id}/trabalho`)]);
     const p = d.pedido, c = d.cliente;
     const PASTAS = { cliente: "Do cliente (original, não mexer)", modelos: "Modelo / manual da instituição", trabalho: "Suas versões de trabalho", entregas: "Entregas ao cliente" };
@@ -602,6 +603,7 @@ const TELAS = {
 
   // ================================================================ FONTES: checagem e pesquisa
   async fontes(id) {
+    if (!id) return escolherPedido("Fontes e referências", "fontes", "Checar as referências do trabalho e pesquisar fontes confiáveis para sugerir.");
     const [d, f] = await Promise.all([get(`/api/pedidos/${id}`), get(`/api/pedidos/${id}/fontes`)]);
     const p = d.pedido, c = d.cliente;
     const ch = f.ultimaChecagem;
@@ -906,6 +908,18 @@ function tabelaPedidos(lista, mostrarCriado = false) {
   return html`<table>${lista.map((p) => html`<tr class="clicavel" data-ir="#/pedido/${p.id}"><td>${avatar(p.cliente_nome, 24)}</td><td><b>${p.cliente_nome || telefone(p.cliente_telefone)}</b><div class="mini mudo">${p.titulo || p.tipo_trabalho || ""}</div></td><td>${mostrarCriado ? html`<span class="mini mudo">${relativo(p.criado_em)}</span>` : seloPrazo(p)}</td><td>${seloUrg(p.urgencia)}</td></tr>`)}</table>`;
 }
 
+// Ferramentas que trabalham sobre um pedido: abertas pelo menu, primeiro escolhe o pedido.
+async function escolherPedido(titulo, destino, descricao) {
+  const todos = await get("/api/pedidos");
+  const abertos = todos.filter((p) => !["concluido", "perdido"].includes(p.etapa));
+  const outros = todos.filter((p) => ["concluido", "perdido"].includes(p.etapa));
+  const linha = (p) => html`<tr class="clicavel" data-ir="#/${destino}/${p.id}"><td>${avatar(p.cliente_nome, 24)}</td><td><b>${p.cliente_nome || telefone(p.cliente_telefone)}</b><div class="mini mudo">#${p.id} · ${p.titulo || p.tipo_trabalho || "sem título"}</div></td><td>${seloEtapa(p.etapa)}</td><td>${seloPrazo(p)}</td></tr>`;
+  return { montar: (el) => el.addEventListener("click", (e) => { const tr = e.target.closest("[data-ir]"); if (tr) location.hash = tr.dataset.ir; }), html: html`
+    <div class="topo"><div><h1>${titulo}</h1><p class="mudo pequeno">${descricao} Escolha o pedido.</p></div></div>
+    <div class="cartao tabela"><h2>Em aberto</h2>${abertos.length ? html`<table>${abertos.map(linha)}</table>` : html`<p class="vazio">Nenhum pedido em aberto. <a href="#/pedidos/novo">Criar pedido</a></p>`}</div>
+    ${outros.length ? html`<details class="cartao" style="margin-top:14px"><summary>Concluídos e perdidos (${outros.length})</summary><table>${outros.map(linha)}</table></details>` : ""}` };
+}
+
 // ------------------------------------------------------------------ roteador
 let desenhando = 0;
 async function desenhar() {
@@ -915,7 +929,8 @@ async function desenhar() {
   if (nome === "pedidos" && arg === "novo") { nome = "pedidos/novo"; arg = undefined; }
   const f = TELAS[nome] ?? TELAS.inicio;
   const minha = ++desenhando;
-  document.querySelectorAll(".menu a[data-rota]").forEach((a) => a.classList.toggle("atual", a.dataset.rota === nome || (nome === "pedido" && a.dataset.rota === "pedidos") || (nome === "pedidos/novo" && a.dataset.rota === "pedidos") || (nome === "trabalho" && a.dataset.rota === "pedidos") || (nome === "fontes" && a.dataset.rota === "pedidos") || (nome === "cliente" && a.dataset.rota === "clientes")));
+  const noMenu = { pedido: "pedidos", "pedidos/novo": "pedidos", cliente: "clientes" }[nome] ?? nome;
+  document.querySelectorAll(".menu a[data-rota]").forEach((a) => a.classList.toggle("atual", a.dataset.rota === noMenu));
   try {
     const r = await f(arg, new URLSearchParams(busca));
     if (minha !== desenhando) return;
