@@ -36,7 +36,7 @@ export function telaIa(id, { html, cru, api, get, aviso, aoEnviar, aoClicar, dat
         <div class="nota info" style="margin-bottom:14px">Os editais quase nunca fixam porcentagem de IA: eles dizem quais usos são permitidos e pedem uma <b>declaração de uso</b>.
           Por isso o centro aqui é o registro do que foi feito com IA. O detector é só um alerta para revisar: nenhum detector é confiável em português para dizer quanto do texto é IA, e a Portaria CAPES 494/2026 proíbe punir alguém só com base nele.<br>
           <b>Com o Claude Code</b>, peça por exemplo: <i>"${prompt}"</i> <button class="mini" data-acao="copiar" data-texto="${prompt}">Copiar pedido</button></div>
-        ${vedados.length ? html`<div class="nota erro" style="margin-bottom:14px"><b>O edital veda:</b> ${vedados.join("; ")}. O auxiliar de escrita barra esses modos neste pedido.</div>` : ""}
+        ${vedados.length ? html`<div class="nota erro" style="margin-bottom:14px"><b>O edital veda:</b> ${vedados.join("; ")}.</div>` : ""}
         <div class="grade g2" style="align-items:start">
           <div class="pilha">
             <form class="cartao form" id="regras"><h2>Regras do edital ${r ? html`<span class="mini mudo">· ${r.autor}, ${dataHora(r.atualizado_em)}</span>` : html`<span class="etq alerta">não preenchidas</span>`}</h2>
@@ -53,14 +53,14 @@ export function telaIa(id, { html, cru, api, get, aviso, aoEnviar, aoClicar, dat
           </div>
           <div class="pilha">
             <div class="cartao"><h2>Registro do uso de IA <span class="mini mudo">${a.registro.length}</span></h2>
-              <p class="mini mudo" style="margin-top:-6px">Cada revisão com IA feita no auxiliar de escrita a partir deste pedido entra aqui sozinha.</p>
+              <p class="mini mudo" style="margin-top:-6px">Opcional e só à mão: nada entra aqui sozinho.</p>
               ${a.registro.length ? html`<table>${a.registro.map((x) => html`<tr><td class="mini mudo">${dataHora(x.em)}</td><td><b>${a.usos[x.uso]}</b>${x.fora_da_regra ? html` <span class="etq erro">fora da regra</span>` : ""}<div class="mini mudo">${x.ferramenta} · ${x.origem}${x.descricao ? ` · ${x.descricao}` : ""}</div>${x.trecho ? html`<div class="mini fraco">“${x.trecho}…”</div>` : ""}</td><td><button class="discreto mini" data-acao="apagar-uso" data-id="${x.id}" data-confirmar="Apagar este registro?">✕</button></td></tr>`)}</table>` : html`<p class="vazio">Nenhum uso registrado.</p>`}
               <details><summary>＋ Registrar uso à mão</summary>
-                <form class="form" id="uso"><p class="mini mudo">Para o que foi feito fora do auxiliar (Claude Code, slides, o que o aluno contou que usou).</p>
+                <form class="form" id="uso"><p class="mini mudo">Para o que você quiser anotar (Claude Code, slides, o que o aluno contou que usou).</p>
                   <div class="lado"><label>Uso <select name="uso">${Object.entries(a.usos).map(([u, n]) => html`<option value="${u}">${n}</option>`)}</select></label>
                     <label>Ferramenta <input name="ferramenta" required maxlength="120" placeholder="ChatGPT, Gemini, Claude…"></label></div>
                   <label>Descrição (opcional) <input name="descricao" maxlength="600" placeholder="tradução do resumo, roteiro dos slides…"></label>
-                  <label class="check mini"><input type="checkbox" name="ignorarRegra" value="1"> Registrar mesmo se o edital vedar (fica marcado como fora da regra)</label>
+                  <p class="mini mudo">Se o edital vedar o uso, ele fica marcado como fora da regra.</p>
                   <div><button>Registrar</button></div></form></details>
             </div>
             <div class="cartao"><h2>Declaração de uso de IA</h2>
@@ -86,7 +86,7 @@ export function telaIa(id, { html, cru, api, get, aviso, aoEnviar, aoClicar, dat
           for (const u of Object.keys(a.usos)) usos[u] = x[`uso_${u}`] ?? "nao_diz";
           return api("PUT", `/api/pedidos/${id}/ia/regras`, { documento: x.documento, link: x.link, usos, declaracao: x.declaracao, ondeDeclarar: x.ondeDeclarar, detector: x.detector, observacoes: x.observacoes });
         }, () => { aviso("Regras salvas"); desenhar(); });
-        aoEnviar(el, "#uso", (x) => api("POST", `/api/pedidos/${id}/ia/uso`, { uso: x.uso, ferramenta: x.ferramenta, descricao: x.descricao, ignorarRegra: x.ignorarRegra === "1" }), () => { aviso("Uso registrado"); desenhar(); });
+        aoEnviar(el, "#uso", (x) => api("POST", `/api/pedidos/${id}/ia/uso`, { uso: x.uso, ferramenta: x.ferramenta, descricao: x.descricao }), (r) => { aviso(r.foraDaRegra ? "Registrado como fora da regra do edital" : "Uso registrado", r.foraDaRegra); desenhar(); });
         aoEnviar(el, "#alerta", (x) => {
           const [pasta, ...nome] = String(x.arquivo || "").split("|");
           return api("POST", `/api/pedidos/${id}/ia/alerta`, x.texto?.trim() ? { texto: x.texto } : { arquivo: { pasta, nome: nome.join("|") } });

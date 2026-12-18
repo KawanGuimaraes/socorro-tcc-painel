@@ -12,7 +12,6 @@ export function telaEscrita(params, { html, cru, api, get, aviso }) {
   const pedido = Number(params.get("pedido")) || null;
   return (async () => {
     const est = await get("/api/escrita");
-    const iaPedido = pedido ? await get(`/api/pedidos/${pedido}/ia`).catch(() => null) : null;
     const salvo = JSON.parse(sessionStorage.getItem(CHAVE) || "{}");
     const ia = est.ia;
     return {
@@ -32,7 +31,6 @@ export function telaEscrita(params, { html, cru, api, get, aviso }) {
                 <label>Pedido extra (opcional) <input name="instrucao" maxlength="400" placeholder="ex.: manter a primeira pessoa do plural"></label>
               </div>
               <p class="mini mudo" id="dica-modo"></p>
-              ${pedido ? html`<div class="nota mini" id="regra-modo"></div>` : ""}
               <div class="linha">
                 <button type="button" data-acao="checar">⚡ Checagem rápida (sem IA)</button>
                 <button class="primario" ${ia ? "" : cru("disabled")}>✨ Revisar com IA</button>
@@ -58,24 +56,9 @@ export function telaEscrita(params, { html, cru, api, get, aviso }) {
           el.querySelector("#contagem").style.color = n > lim ? "var(--erro, #c0262d)" : "";
           el.querySelector("#dica-modo").textContent = MODOS[modoSel.value].dica;
         };
-        // Com pedido: mostra o que o edital diz sobre este modo (IA e edital) e se a revisão entra no registro.
-        const regra = () => {
-          const caixaRegra = el.querySelector("#regra-modo");
-          if (caixaRegra) {
-            const regras = iaPedido?.regras;
-            const s = regras ? regras.usos?.[modoSel.value] ?? "nao_diz" : null;
-            const doc = regras?.documento ? ` (${regras.documento})` : "";
-            caixaRegra.className = `nota mini${s === "vedado" ? " erro" : s === "permitido" ? " info" : ""}`;
-            caixaRegra.innerHTML = html`${s === "vedado" ? html`<b>O edital${doc} veda este modo.</b> <label class="check"><input type="checkbox" id="ignorar-regra"> seguir fora da regra (fica marcado no registro)</label>`
-              : s === "permitido" ? html`O edital${doc} permite este modo.`
-              : s === "nao_diz" ? html`O edital${doc} não diz nada sobre este modo. Na dúvida, confirme com o orientador.`
-              : html`As regras de IA do edital deste pedido ainda não foram preenchidas.`}
-              A revisão com IA entra no <a href="#/ia/${pedido}">registro de uso de IA</a> do pedido #${pedido}.`.s;
-          }
-        };
         caixa.addEventListener("input", () => { guardar(); contar(); });
-        modoSel.addEventListener("change", () => { guardar(); contar(); regra(); });
-        contar(); regra();
+        modoSel.addEventListener("change", () => { guardar(); contar(); });
+        contar();
 
         const final = () => {
           let s = base;
@@ -151,8 +134,7 @@ export function telaEscrita(params, { html, cru, api, get, aviso }) {
           const d = new FormData(e.target);
           b.disabled = true; const rot = b.textContent; b.textContent = "Revisando…";
           res.innerHTML = html`<h2>Correções</h2><p class="mudo">A IA está lendo o texto…</p>`.s;
-          const extra = pedido ? { pedido, ignorarRegra: !!el.querySelector("#ignorar-regra")?.checked } : {};
-          try { mostrar(await api("POST", "/api/escrita/revisar", { texto: d.get("texto"), modo: d.get("modo"), instrucao: d.get("instrucao"), ...extra }), "ia"); }
+          try { mostrar(await api("POST", "/api/escrita/revisar", { texto: d.get("texto"), modo: d.get("modo"), instrucao: d.get("instrucao") }), "ia"); }
           catch (err) { aviso(err.message, true); res.innerHTML = html`<h2>Correções</h2><p class="vazio">${err.message}</p>`.s; }
           finally { b.disabled = false; b.textContent = rot; }
         });

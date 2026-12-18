@@ -154,7 +154,7 @@ export const ROTAS_V1: RotaV1[] = [
   ["PUT", /^\/api\/v1\/pedidos\/(\d+)\/ia\/regras$/, async ({ params, corpo, quem }) => ({ ok: true, regras: I.salvarRegras(Number(params[0]), await corpo(), quem) }),
     "Salva as regras de IA do edital {documento, link, usos:{forma|clareza|reescrita|estrutura|traducao|fontes|referencial|dados|slides: permitido|vedado|nao_diz}, declaracao: obrigatoria|nao_exige|nao_diz, ondeDeclarar, detector: usa|nao_usa|nao_diz, observacoes}."],
   ["POST", /^\/api\/v1\/pedidos\/(\d+)\/ia\/uso$/, async ({ params, corpo, quem }) => ({ ok: true, ...I.registrarUso(Number(params[0]), await corpo(), quem) }),
-    "Registra um uso de IA {uso, ferramenta, descricao, trecho, ignorarRegra}. Uso vedado pelo edital é recusado sem ignorarRegra."],
+    "Registra um uso de IA {uso, ferramenta, descricao, trecho}. Uso vedado pelo edital é registrado e marcado como fora da regra (foraDaRegra: true)."],
   ["POST", /^\/api\/v1\/pedidos\/(\d+)\/ia\/declaracao$/, ({ params }) => ({ ok: true, ...I.gerarDeclaracao(Number(params[0])) }),
     "Gera entregas/declaracao-uso-de-ia.docx a partir do registro (não envia ao cliente)."],
   ["POST", /^\/api\/v1\/pedidos\/(\d+)\/ia\/alerta$/, async ({ params, corpo, quem }) => ({ ok: true, ...I.iniciarAlerta(Number(params[0]), await corpo(), quem) }),

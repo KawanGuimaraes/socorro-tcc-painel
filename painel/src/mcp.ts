@@ -191,7 +191,7 @@ servidor.registerTool("salvar_regras_ia", {
 
 servidor.registerTool("registrar_uso_ia", {
   description: "Registra no pedido um uso de IA feito fora do auxiliar de escrita (inclusive pelo Claude Code, como tradução do resumo ou roteiro de slides). " +
-    "Se o edital veda o uso, é recusado: avise o Kawan em vez de forçar.",
+    "Se o edital veda o uso, ele é registrado como fora da regra (foraDaRegra: true): avise o Kawan.",
   inputSchema: { pedido: id, uso: z.enum(USOS_IA), ferramenta: z.string().describe("Ex.: Claude Code (Claude), ChatGPT, Gemini"), descricao: z.string().optional(), trecho: z.string().optional() },
 }, embrulhar(({ pedido, ...resto }) => api("POST", `/pedidos/${pedido}/ia/uso`, { ...resto, origem: "Claude Code" })));
 

@@ -39,8 +39,8 @@ de `painel/dados/chave-claude-code.txt`).
 - `ia_e_edital` mostra as regras do edital sobre IA, o registro de uso de IA e os alertas do pedido.
 - Para preencher as regras, leia o edital ou manual na pasta `modelos` e proponha ao Kawan; só chame
   `salvar_regras_ia` depois do ok. O que o documento não diz fica `nao_diz`: nunca suponha.
-- Sempre que você usar IA no texto de um pedido (tradução do resumo, roteiro de slides…), chame
-  `registrar_uso_ia`. Se o edital veda o uso, não faça: avise o Kawan.
+- O foco é a medição do detector. Não registre uso de IA por conta própria: `registrar_uso_ia` só quando o
+  Kawan pedir. Se o edital veda o que ele pediu, avise; o painel não barra nada.
 - `alerta_detector_ia` + `ver_alerta_ia`: é só alerta para revisar. Nunca apresente como porcentagem de IA,
   nunca como prova e nunca reescreva o texto do aluno para "passar" no detector. Trecho em alerta: o aluno
   reescreve com as próprias palavras ou declara o uso.

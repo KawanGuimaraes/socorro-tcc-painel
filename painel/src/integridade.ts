@@ -3,8 +3,9 @@
  *
  *  - Regras do edital por pedido: quais usos de IA são permitidos ou vedados, se exige declaração e onde,
  *    se a banca usa detector. Os editais quase nunca fixam porcentagem de IA; eles listam usos.
- *  - Registro do uso de IA: o auxiliar de escrita registra sozinho cada revisão com IA feita num pedido;
- *    outros usos (Claude Code, o que o aluno contou) entram à mão. Uso vedado pelo edital é barrado antes.
+ *  - Registro do uso de IA: só à mão (Kawan ou Claude Code), nunca automático; o auxiliar de escrita não
+ *    registra nada nem consulta o edital. Uso vedado pelo edital não é barrado:
+ *    fica marcado como fora da regra, com aviso na tela e na declaração.
  *  - Declaração de uso de IA: montada a partir do registro, em .docx na pasta entregas, para o aluno conferir.
  *  - Alerta do detector (opcional): Binoculars rodando no computador (detector-ia/detector.py), por trecho.
  *    Serve só para revisar: nenhum detector é confiável em português para dizer "quanto" do texto é IA.
@@ -105,12 +106,9 @@ export function conferirUso(id: number, uso: Uso) {
 
 // ------------------------------------------------------------------ registro do uso de IA
 
-export type EntradaUso = { uso?: unknown; ferramenta?: unknown; origem?: unknown; descricao?: unknown; trecho?: unknown; caracteres?: unknown; ignorarRegra?: unknown };
+export type EntradaUso = { uso?: unknown; ferramenta?: unknown; origem?: unknown; descricao?: unknown; trecho?: unknown; caracteres?: unknown };
 
-/**
- * Registra um uso de IA no pedido. Se o edital veda esse uso, recusa, a não ser que venha ignorarRegra
- * (aí fica marcado como fora da regra, para aparecer no registro e na tela).
- */
+/** Registra um uso de IA no pedido. Se o edital veda esse uso, registra assim mesmo e marca como fora da regra. */
 export function registrarUso(id: number, d: EntradaUso, autor: string) {
   const p = pedidoBase(id);
   if (!ehUso(d.uso)) throw new ErroValidacao(`uso inválido. Opções: ${Object.keys(USOS).join(", ")}`);
@@ -118,7 +116,6 @@ export function registrarUso(id: number, d: EntradaUso, autor: string) {
   if (!ferramenta) throw new ErroValidacao("diga qual ferramenta de IA foi usada (ex.: ChatGPT, Gemini, Claude)");
   const c = conferirUso(id, d.uso);
   const fora = c.situacao === "vedado";
-  if (fora && d.ignorarRegra !== true) throw new ErroValidacao(`${c.mensagem} Se mesmo assim precisar registrar, confirme que quer seguir fora da regra.`);
   const usoId = inserir("uso_ia", {
     pedido_id: id, uso: d.uso, ferramenta, origem: texto(d.origem, 60) || "manual", descricao: texto(d.descricao, 600) || null,
     trecho: texto(d.trecho, 200) || null, caracteres: Number.isFinite(Number(d.caracteres)) && d.caracteres !== undefined ? Math.round(Number(d.caracteres)) : null,

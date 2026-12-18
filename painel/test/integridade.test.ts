@@ -47,34 +47,24 @@ describe("IA e edital", () => {
     assert.throws(() => I.salvarRegras(id, { link: "javascript:alert(1)" }, "Kawan"), N.ErroValidacao);
   });
 
-  it("recusa uso vedado, a não ser que venha ignorarRegra (e marca fora da regra)", () => {
+  it("registra uso vedado sem barrar, marcando como fora da regra", () => {
     const id = N.criarPedido({ cliente: { nome: "Bia" } });
     I.salvarRegras(id, { usos: { referencial: "vedado", traducao: "permitido" } }, "Kawan");
-    assert.throws(() => I.registrarUso(id, { uso: "referencial", ferramenta: "ChatGPT" }, "Kawan"), /veda/);
     assert.throws(() => I.registrarUso(id, { uso: "nada", ferramenta: "ChatGPT" }, "Kawan"), N.ErroValidacao);
     assert.throws(() => I.registrarUso(id, { uso: "traducao" }, "Kawan"), N.ErroValidacao);
     assert.equal(I.registrarUso(id, { uso: "traducao", ferramenta: "Claude" }, "Kawan").foraDaRegra, false);
-    assert.equal(I.registrarUso(id, { uso: "referencial", ferramenta: "ChatGPT", ignorarRegra: true }, "Kawan").foraDaRegra, true);
+    assert.equal(I.registrarUso(id, { uso: "referencial", ferramenta: "ChatGPT" }, "Kawan").foraDaRegra, true);
     const reg = I.registroDe(id);
     assert.equal(reg.length, 2);
     assert.equal(reg.filter((x) => x.fora_da_regra).length, 1);
   });
 
-  it("auxiliar de escrita com pedido registra o uso e barra modo vedado antes de chamar a IA", async () => {
+  it("auxiliar de escrita não registra nada nem barra modo vedado", async () => {
     const id = N.criarPedido({ cliente: { nome: "Caio" } });
-    I.salvarRegras(id, { usos: { forma: "permitido", reescrita: "vedado" } }, "Kawan");
-    await E.revisarComIa({ texto: "Ontem houveram falhas.", modo: "forma", pedido: id }, iaFalsa);
-    const reg = I.registroDe(id);
-    assert.equal(reg.length, 1);
-    assert.equal(reg[0]!.uso, "forma");
-    assert.equal(reg[0]!.origem, "auxiliar de escrita");
-    let chamou = false;
-    await assert.rejects(E.revisarComIa({ texto: "Um texto qualquer.", modo: "reescrita", pedido: id }, async () => { chamou = true; return "{}"; }), /veda/);
-    assert.equal(chamou, false);
-    assert.equal(I.registroDe(id).length, 1);
-    // sem pedido, nada é registrado
-    await E.revisarComIa({ texto: "Ontem houveram falhas.", modo: "forma" }, iaFalsa);
-    assert.equal(I.registroDe(id).length, 1);
+    I.salvarRegras(id, { usos: { reescrita: "vedado" } }, "Kawan");
+    await E.revisarComIa({ texto: "Ontem houveram falhas.", modo: "forma", pedido: id } as never, iaFalsa);
+    await E.revisarComIa({ texto: "Um texto qualquer.", modo: "reescrita", pedido: id } as never, async () => JSON.stringify({ reescrito: "Um texto revisado." }));
+    assert.equal(I.registroDe(id).length, 0);
   });
 
   it("monta a declaração a partir do registro e grava em entregas sem sobrescrever", () => {

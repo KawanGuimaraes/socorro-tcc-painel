@@ -20,8 +20,8 @@ Um painel que roda no seu computador (http://localhost:4500) para tocar o Socorr
   citações; retratadas nunca). As escolhidas viram `entregas/fontes-sugeridas.docx`. O Google Acadêmico
   não tem API: cada item tem um link que abre a busca no navegador.
 - **IA e edital** (dentro da área de trabalho): as regras do edital ou regulamento sobre IA (usos
-  permitidos e vedados, declaração, detector), o registro do uso de IA do pedido (o auxiliar de escrita
-  registra sozinho e barra o modo que o edital veda), a declaração de uso de IA em
+  permitidos e vedados, declaração, detector), um registro opcional do uso de IA feito à mão (nada é registrado
+  sozinho), a declaração de uso de IA em
   `entregas/declaracao-uso-de-ia.docx` e um alerta opcional do detector Binoculars, que roda no seu
   computador (`detector-ia/`, Python). O detector é só alerta para revisar: no teste em português, com o
   limiar de alerta, ele errou em 1% dos textos humanos e pegou cerca de metade dos textos de IA.
