@@ -5,7 +5,7 @@ description: Usar quando o Kawan pedir para checar as referências de um trabalh
 
 # Checagem e pesquisa de fontes
 
-As ferramentas do painel consultam bases abertas: Crossref, OpenAlex (inclui SciELO e DOAJ) e
+As ferramentas do painel consultam bases abertas: Crossref, OpenAlex (inclui SciELO e DOAJ),
 Open Library e Google Livros (catálogo de livros). O Google Acadêmico não tem API e não pode ser lido por programa: ele aparece só como link
 (`linkScholar`) para o Kawan abrir no navegador. Não tente buscar nele por web fetch.
 
