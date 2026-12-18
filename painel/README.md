@@ -19,12 +19,10 @@ Um painel que roda no seu computador (http://localhost:4500) para tocar o Socorr
   citações do texto com a lista e pesquisa fontes confiáveis (revisão por pares, DOI, SciELO, DOAJ,
   citações; retratadas nunca). As escolhidas viram `entregas/fontes-sugeridas.docx`. O Google Acadêmico
   não tem API: cada item tem um link que abre a busca no navegador.
-- **IA e edital** (dentro da área de trabalho): as regras do edital ou regulamento sobre IA (usos
-  permitidos e vedados, declaração, detector), um registro opcional do uso de IA feito à mão (nada é registrado
-  sozinho), a declaração de uso de IA em
-  `entregas/declaracao-uso-de-ia.docx` e um alerta opcional do detector Binoculars, que roda no seu
-  computador (`detector-ia/`, Python). O detector é só alerta para revisar: no teste em português, com o
-  limiar de alerta, ele errou em 1% dos textos humanos e pegou cerca de metade dos textos de IA.
+- **Medidor de IA** (avulso, fora dos pedidos): cola um texto ou escolhe um .docx e o detector Binoculars,
+  que roda no seu computador (`detector-ia/`, Python), marca os trechos parecidos com texto de IA. Não guarda
+  nada e não entra no fluxo dos pedidos. É só alerta: no teste em português, o limiar de alerta errou em 1% dos
+  textos humanos e pegou cerca de metade dos textos de IA.
 - **Conexões**: quem faz a triagem no WhatsApp (roteiro sem IA, IA ou desligado), a chave da IA
   (Gemini, Claude, OpenAI, OpenRouter ou Ollama, guardada cifrada no banco) e a chave do Claude Code.
 - **Redes e métricas**: seguidores e números dos últimos posts de cada rede, e um campo para anotar o
@@ -153,7 +151,7 @@ src/ia.ts             provedores de IA, chave cifrada, modo da triagem
 src/api-v1.ts         API do Claude Code (/api/v1) e rascunhos de resposta
 src/mcp.ts            conector MCP que o Claude Code usa (npm run mcp)
 src/trabalho.ts       área de trabalho: pastas, modelos, checklist e parecer
-src/integridade.ts    IA e edital: regras do edital, registro do uso de IA, declaração e alerta do detector
+src/medidor-ia.ts     medidor de IA avulso: trechos, limiares e o processo do detector (Python)
 src/fontes/           checagem e pesquisa de fontes: bases.ts (Crossref, OpenAlex, Open Library),
                       abnt.ts (NBR 6023, citações), docx.ts (lê e grava .docx), index.ts
 src/baixar-modelos.ts baixa os PDFs da biblioteca de modelos (npm run baixar-modelos)
@@ -161,7 +159,7 @@ src/redes/            instagram.ts, tiktok.ts, youtube.ts e agenda.ts (posts, pu
 public/               a interface (HTML, CSS e JavaScript puro, sem build)
 test/fluxo.test.ts    testes (npm run testar): pedidos, WhatsApp, IA, chaves, área de trabalho, /api/v1
 test/fontes.test.ts   checagem e pesquisa de fontes com as bases simuladas (sem internet)
-test/integridade.test.ts IA e edital, com a IA e o detector simulados (sem internet e sem Python)
+test/medidor-ia.test.ts medidor de IA com um detector simulado (sem internet e sem Python)
 ../detector-ia/       detector.py (Binoculars com Qwen2.5-1.5B) e requirements.txt; o painel abre sozinho
 ```
 

@@ -2,7 +2,7 @@
 // Todo texto que vem de fora (WhatsApp, redes) passa por esc() antes de ir para a tela.
 
 import { telaEscrita } from "./escrita.js";
-import { telaIa } from "./integridade.js";
+import { telaMedidor } from "./medidor.js";
 
 // ------------------------------------------------------------------ utilidades
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -530,7 +530,7 @@ const TELAS = {
       html: html`
         <div class="topo"><div class="linha">${avatar(c.nome, 40)}<div><h1>Área de trabalho · ${c.nome || "Cliente"}</h1>
           <p class="mudo pequeno">Pedido #${p.id} · ${p.titulo || p.tipo_trabalho || "sem título"} · ${c.instituicao || "instituição não informada"} · ${seloEtapa(p.etapa)}</p></div></div>
-          <div class="acoes"><a class="botao" href="#/pedido/${p.id}">Voltar ao pedido</a><a class="botao" href="#/fontes/${p.id}">📚 Fontes</a><a class="botao" href="#/escrita?pedido=${p.id}">✍️ Auxiliar de escrita</a><a class="botao" href="#/ia/${p.id}">🛡️ IA e edital</a><button data-acao="abrir-pasta">📂 Abrir pasta</button></div></div>
+          <div class="acoes"><a class="botao" href="#/pedido/${p.id}">Voltar ao pedido</a><a class="botao" href="#/fontes/${p.id}">📚 Fontes</a><a class="botao" href="#/escrita?pedido=${p.id}">✍️ Auxiliar de escrita</a><button data-acao="abrir-pasta">📂 Abrir pasta</button></div></div>
         <div class="nota info" style="margin-bottom:14px">Pasta no seu computador: <code>${t.pasta}</code><br>
           <b>Com o Claude Code</b> aberto na pasta do painel, peça por exemplo: <i>"${prompt}"</i> <button class="mini" data-acao="copiar" data-texto="${prompt}">Copiar pedido</button></div>
         <div class="grade g2" style="align-items:start">
@@ -602,9 +602,8 @@ const TELAS = {
   // ================================================================ AUXILIAR DE ESCRITA (public/escrita.js)
   escrita: (_, params) => telaEscrita(params, { html, cru, api, get, aviso }),
 
-  // ================================================================ IA E EDITAL (public/integridade.js)
-  ia: (id) => (id ? telaIa(Number(id), { html, cru, api, get, aviso, aoEnviar, aoClicar, dataHora, desenhar })
-    : escolherPedido("IA e edital", "ia", "Regras do edital sobre IA, registro do uso de IA, declaração e alerta do detector.")),
+  // ================================================================ MEDIDOR DE IA (public/medidor.js), avulso
+  medidor: () => telaMedidor({ html, cru, api, get, aviso, aoEnviar, dataHora, desenhar }),
 
   // ================================================================ FONTES: checagem e pesquisa
   async fontes(id) {
@@ -744,8 +743,8 @@ const TELAS = {
             <label>Chave do OpenAlex (opcional) <input name="chaveOpenalex" type="password" autocomplete="off" placeholder="${c.fontes?.chaveOpenalex ? `${c.fontes.chaveOpenalex} (deixe vazio para manter)` : "só se você criou uma em openalex.org"}"></label></div>
           <div><button class="primario mini">Salvar</button></div>
         </form>
-        <form class="cartao form" id="cfg-detector" style="margin-top:14px"><h2>Detector de IA (IA e edital) <span class="etq ${c.detector.status === "pronto" ? "ok" : c.detector.status === "erro" ? "erro" : ""}">${c.detector.status}</span></h2>
-          <p class="pequeno fraco" style="margin-top:-6px">O alerta do detector roda no seu computador com Python (Binoculars). Na primeira vez: instale o Python 3.10+ e rode <code>pip install -r detector-ia/requirements.txt</code>; na primeira análise ele baixa uns 6 GB de modelos. Depois de 15 minutos parado ele fecha sozinho.</p>
+        <form class="cartao form" id="cfg-detector" style="margin-top:14px"><h2>Medidor de IA <span class="etq ${c.detector.status === "pronto" ? "ok" : c.detector.status === "erro" ? "erro" : ""}">${c.detector.status}</span></h2>
+          <p class="pequeno fraco" style="margin-top:-6px">O medidor de IA roda no seu computador com Python (Binoculars). Na primeira vez: instale o Python 3.10+ e rode <code>pip install -r detector-ia/requirements.txt</code>; na primeira medição ele baixa uns 6 GB de modelos. Depois de 15 minutos parado ele fecha sozinho.</p>
           ${c.detector.status === "erro" ? html`<div class="nota erro mini">${c.detector.mensagem}</div>` : ""}
           <label>Comando do Python <input name="python" value="${c.detector.python}" placeholder="python, py ou C:\\...\\python.exe"></label>
           <div class="linha"><button class="primario mini">Salvar</button>${c.detector.status === "pronto" ? html`<button type="button" class="mini" data-acao="parar-detector">Fechar o detector agora</button>` : ""}</div>

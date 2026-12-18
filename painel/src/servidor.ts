@@ -14,7 +14,7 @@ import { config, RAIZ_PAINEL } from "./config.js";
 import { db, ETAPAS } from "./db.js";
 import * as E from "./escrita.js";
 import * as IA from "./ia.js";
-import * as I from "./integridade.js";
+import * as I from "./medidor-ia.js";
 import * as N from "./negocio.js";
 import * as agenda from "./redes/agenda.js";
 import { contasPublicas, desconectar, ErroApi, PLATAFORMAS, type Plataforma } from "./redes/comum.js";
@@ -154,20 +154,16 @@ const ROTAS: Rota[] = [
     c.res.end(T.parecerHtml(id(c)));
     return SEM_RESPOSTA;
   }],
-  // ----------------------------------------------------------- IA e edital
-  ["GET", /^\/api\/pedidos\/(\d+)\/ia$/, (c) => I.areaIa(id(c))],
-  ["PUT", /^\/api\/pedidos\/(\d+)\/ia\/regras$/, async (c) => I.salvarRegras(id(c), await c.corpo(), "Kawan")],
-  ["GET", /^\/api\/pedidos\/(\d+)\/ia\/conferir$/, (c) => {
-    const uso = c.url.searchParams.get("uso") ?? "";
-    if (!(uso in I.USOS)) throw new N.ErroValidacao("uso inválido");
-    return I.conferirUso(id(c), uso as I.Uso);
+  // ----------------------------------------------------------- medidor de IA (avulso, fora dos pedidos)
+  ["POST", /^\/api\/ia\/medir$/, async (c) => {
+    const nome = c.url.searchParams.get("nome");
+    if (!nome) return I.iniciarMedicao({ texto: (await c.corpo()).texto });
+    const partes: Buffer[] = []; let n = 0;
+    for await (const p of c.req) { n += (p as Buffer).length; if (n > 30_000_000) throw new N.ErroValidacao("arquivo grande demais (máximo 30 MB)"); partes.push(p as Buffer); }
+    return I.iniciarMedicao({ arquivo: Buffer.concat(partes), nome });
   }],
-  ["POST", /^\/api\/pedidos\/(\d+)\/ia\/uso$/, async (c) => I.registrarUso(id(c), await c.corpo(), "Kawan")],
-  ["DELETE", /^\/api\/ia\/uso\/(\d+)$/, (c) => { I.apagarUso(id(c)); return { ok: true }; }],
-  ["GET", /^\/api\/pedidos\/(\d+)\/ia\/declaracao$/, (c) => I.textoDeclaracao(id(c))],
-  ["POST", /^\/api\/pedidos\/(\d+)\/ia\/declaracao$/, (c) => I.gerarDeclaracao(id(c))],
-  ["POST", /^\/api\/pedidos\/(\d+)\/ia\/alerta$/, async (c) => I.iniciarAlerta(id(c), await c.corpo(), "Kawan")],
-  ["GET", /^\/api\/ia\/alerta\/(\d+)$/, (c) => I.verAlerta(id(c))],
+  ["GET", /^\/api\/ia\/medicao\/(\d+)$/, (c) => I.verMedicao(id(c))],
+  ["GET", /^\/api\/ia\/medicoes$/, () => ({ detector: I.estadoDetector(), medicoes: I.ultimasMedicoes() })],
   ["GET", /^\/api\/ia\/detector$/, () => I.estadoDetector()],
   ["PUT", /^\/api\/ia\/detector$/, async (c) => { I.salvarConfigDetector(await c.corpo()); return { ok: true }; }],
   ["POST", /^\/api\/ia\/detector\/parar$/, () => { I.pararDetector(); return { ok: true }; }],

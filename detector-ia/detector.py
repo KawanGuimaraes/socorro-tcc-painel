@@ -1,11 +1,11 @@
 """
 Detector de texto de IA do painel Socorro TCC (Binoculars, roda só no computador).
 
-O painel abre este script sozinho quando o Kawan pede um alerta em "IA e edital" e conversa com ele por
+O painel abre este script sozinho quando o Kawan pede uma medição no Medidor de IA e conversa com ele por
 linhas JSON no stdin/stdout:
     entrada: {"id": 1, "blocos": ["trecho 1", "trecho 2"]}
     saída:   {"id": 1, "pontuacoes": [0.91, 1.02]}
-Pontuação menor = mais parecida com texto de IA. Os limiares ficam no painel (src/integridade.ts).
+Pontuação menor = mais parecida com texto de IA. Os limiares ficam no painel (src/medidor-ia.ts).
 
 Método: Binoculars (Hans et al., 2024). Compara a perplexidade do texto para um modelo com a
 "perplexidade cruzada" entre dois modelos parentes. Não precisa de treino e funciona em português.

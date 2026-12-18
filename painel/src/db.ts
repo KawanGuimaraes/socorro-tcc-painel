@@ -265,6 +265,12 @@ const MIGRACOES: string[] = [
   );
   CREATE INDEX alertas_ia_pedido ON alertas_ia(pedido_id, criado_em);
   `,
+  // 6: o medidor de IA virou ferramenta avulsa, fora dos pedidos e sem guardar nada no banco
+  `
+  DROP TABLE IF EXISTS alertas_ia;
+  DROP TABLE IF EXISTS uso_ia;
+  DROP TABLE IF EXISTS regras_ia;
+  `,
 ];
 
 fs.mkdirSync(PASTA_DADOS, { recursive: true });
