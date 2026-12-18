@@ -174,3 +174,13 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .lista-ed li { display: grid; gap: 4px; }
 .lista-ed li.aceita { opacity: .75; }
 .lista-ed li.descartada { opacity: .5; }
+
+/* IA e edital */
+.nota.erro { background: var(--erro-suave); }
+.nota.alerta { background: var(--alerta-suave); }
+.tabela-usos td { padding: 3px 6px 3px 0; }
+.tabela-usos td:first-child { font-size: 13.5px; }
+.lista-ia { margin: 10px 0 0; padding-left: 22px; display: grid; gap: 8px; }
+.bloco-ia { display: grid; gap: 4px; padding: 6px 8px; border-radius: 8px; border-left: 3px solid var(--rebaixo); }
+.bloco-ia.alerta { border-left-color: var(--erro); background: var(--erro-suave); }
+.bloco-ia.atencao { border-left-color: var(--alerta); background: var(--alerta-suave); }

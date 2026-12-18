@@ -16,6 +16,9 @@ Aqui ficam:
   auxiliar de escrita (`#/escrita`: checagem rápida sem IA, forma, clareza e reescrita, sempre com aceite do Kawan).
   Na área de trabalho, a tela Fontes (`#/fontes/<id>`) checa as referências no Crossref, OpenAlex e Open Library
   e pesquisa fontes para sugerir. Referência que a base não tem nunca é inventada; o Google Acadêmico entra só como link.
+  A tela IA e edital (`#/ia/<id>`) guarda as regras do edital sobre IA, registra cada uso de IA do pedido, gera a
+  declaração de uso e roda o alerta do detector (`detector-ia/`, Binoculars local). Detector é só alerta, nunca prova
+  nem porcentagem, e nunca se reescreve texto para "passar" no detector.
 - `bot-whatsapp/`: bot de triagem (Baileys). O painel liga o bot e mostra o QR; não rode os dois juntos.
 - `materiais/`: só os índices (`indice.csv`/`indice.md`) vão para o git. Os PDFs ficam em
   `materiais/biblioteca-modelos/arquivos/` (fora do git): `npm run baixar-modelos` baixa os que têm link.

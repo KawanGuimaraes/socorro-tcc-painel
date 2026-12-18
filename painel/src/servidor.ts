@@ -14,6 +14,7 @@ import { config, RAIZ_PAINEL } from "./config.js";
 import { db, ETAPAS } from "./db.js";
 import * as E from "./escrita.js";
 import * as IA from "./ia.js";
+import * as I from "./integridade.js";
 import * as N from "./negocio.js";
 import * as agenda from "./redes/agenda.js";
 import { contasPublicas, desconectar, ErroApi, PLATAFORMAS, type Plataforma } from "./redes/comum.js";
@@ -153,6 +154,23 @@ const ROTAS: Rota[] = [
     c.res.end(T.parecerHtml(id(c)));
     return SEM_RESPOSTA;
   }],
+  // ----------------------------------------------------------- IA e edital
+  ["GET", /^\/api\/pedidos\/(\d+)\/ia$/, (c) => I.areaIa(id(c))],
+  ["PUT", /^\/api\/pedidos\/(\d+)\/ia\/regras$/, async (c) => I.salvarRegras(id(c), await c.corpo(), "Kawan")],
+  ["GET", /^\/api\/pedidos\/(\d+)\/ia\/conferir$/, (c) => {
+    const uso = c.url.searchParams.get("uso") ?? "";
+    if (!(uso in I.USOS)) throw new N.ErroValidacao("uso inválido");
+    return I.conferirUso(id(c), uso as I.Uso);
+  }],
+  ["POST", /^\/api\/pedidos\/(\d+)\/ia\/uso$/, async (c) => I.registrarUso(id(c), await c.corpo(), "Kawan")],
+  ["DELETE", /^\/api\/ia\/uso\/(\d+)$/, (c) => { I.apagarUso(id(c)); return { ok: true }; }],
+  ["GET", /^\/api\/pedidos\/(\d+)\/ia\/declaracao$/, (c) => I.textoDeclaracao(id(c))],
+  ["POST", /^\/api\/pedidos\/(\d+)\/ia\/declaracao$/, (c) => I.gerarDeclaracao(id(c))],
+  ["POST", /^\/api\/pedidos\/(\d+)\/ia\/alerta$/, async (c) => I.iniciarAlerta(id(c), await c.corpo(), "Kawan")],
+  ["GET", /^\/api\/ia\/alerta\/(\d+)$/, (c) => I.verAlerta(id(c))],
+  ["GET", /^\/api\/ia\/detector$/, () => I.estadoDetector()],
+  ["PUT", /^\/api\/ia\/detector$/, async (c) => { I.salvarConfigDetector(await c.corpo()); return { ok: true }; }],
+  ["POST", /^\/api\/ia\/detector\/parar$/, () => { I.pararDetector(); return { ok: true }; }],
   // ----------------------------------------------------------- auxiliar de escrita
   ["GET", /^\/api\/escrita$/, () => E.estado()],
   ["POST", /^\/api\/escrita\/checar$/, async (c) => ({ sugestoes: E.checarLocal((await c.corpo()).texto) })],
@@ -187,7 +205,7 @@ const ROTAS: Rota[] = [
 
   // ----------------------------------------------------------- Conexões: IA, modo do atendente, API do Claude Code
   ["PUT", /^\/api\/conexoes\/fontes$/, async (c) => { F.salvarConfigFontes(await c.corpo()); return { ok: true }; }],
-  ["GET", /^\/api\/conexoes$/, () => ({ fontes: F.resumoConfigFontes(), ia: IA.resumoIa(), chaves: V1.listarChaves(), arquivoChave: path.relative(path.resolve(RAIZ_PAINEL, ".."), V1.ARQUIVO_CHAVE) })],
+  ["GET", /^\/api\/conexoes$/, () => ({ fontes: F.resumoConfigFontes(), detector: I.estadoDetector(), ia: IA.resumoIa(), chaves: V1.listarChaves(), arquivoChave: path.relative(path.resolve(RAIZ_PAINEL, ".."), V1.ARQUIVO_CHAVE) })],
   ["PUT", /^\/api\/conexoes\/ia\/(\w+)$/, async (c) => { IA.salvarProvedor(c.params[0]!, await c.corpo()); return { ok: true }; }],
   ["DELETE", /^\/api\/conexoes\/ia\/(\w+)$/, async (c) => { IA.removerProvedor(c.params[0]!); await W.aplicarMotor(); return { ok: true }; }],
   ["POST", /^\/api\/conexoes\/ia\/(\w+)\/testar$/, (c) => IA.testarIa(c.params[0]!)],

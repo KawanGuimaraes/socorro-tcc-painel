@@ -14,6 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { chamarIa, ErroIa, iaAtiva } from "./ia.js";
+import { conferirUso, registrarUso } from "./integridade.js";
 import { ErroValidacao } from "./negocio.js";
 import { pastaDoPedido } from "./trabalho.js";
 
@@ -171,13 +172,34 @@ As correções vêm na ordem em que aparecem no texto. Se não houver nada a cor
 
 export type ResultadoIa = { modo: Modo; ia: string; sugestoes: Sugestao[]; reescrito?: string; observacoes?: string; descartadas: number };
 
-export async function revisarComIa(d: { texto?: unknown; modo?: unknown; instrucao?: unknown }, chamar = chamarIa): Promise<ResultadoIa> {
+/**
+ * Com `pedido`, a revisão entra no registro de uso de IA do pedido (IA e edital) e, se o edital veda esse
+ * modo, é barrada antes de chamar a IA, a não ser que venha `ignorarRegra: true`.
+ */
+export async function revisarComIa(d: { texto?: unknown; modo?: unknown; instrucao?: unknown; pedido?: unknown; ignorarRegra?: unknown }, chamar = chamarIa): Promise<ResultadoIa> {
   const modo = String(d.modo ?? "forma") as Modo;
   if (!MODOS.includes(modo)) throw new ErroValidacao("modo inválido");
   const texto = textoValido(d.texto, LIMITE[modo]);
   const ativa = iaAtiva();
   const nomeIa = ativa ? `${ativa.nome} (${ativa.modelo})` : "IA";
   const instrucao = String(d.instrucao ?? "").trim().slice(0, 400);
+  const pedido = d.pedido == null || d.pedido === "" ? null : Number(d.pedido);
+  if (pedido !== null && (!Number.isInteger(pedido) || pedido <= 0)) throw new ErroValidacao("pedido inválido");
+  if (pedido !== null) {
+    const regra = conferirUso(pedido, modo);
+    if (regra.situacao === "vedado" && d.ignorarRegra !== true) throw new ErroValidacao(`${regra.mensagem} Para revisar mesmo assim, marque "seguir fora da regra" (fica no registro do pedido).`);
+  }
+  const resultado = await revisarSemRegistro(modo, texto, instrucao, nomeIa, chamar);
+  if (pedido !== null) {
+    registrarUso(pedido, {
+      uso: modo, ferramenta: nomeIa, origem: "auxiliar de escrita", ignorarRegra: d.ignorarRegra === true,
+      descricao: `${resultado.sugestoes.length} sugestão(ões) para o Kawan aceitar ou descartar`, trecho: texto.trim().slice(0, 160), caracteres: texto.length,
+    }, "Kawan");
+  }
+  return resultado;
+}
+
+async function revisarSemRegistro(modo: Modo, texto: string, instrucao: string, nomeIa: string, chamar: typeof chamarIa): Promise<ResultadoIa> {
 
   if (modo === "reescrita") {
     const sistema = `${REGRAS_GERAIS}

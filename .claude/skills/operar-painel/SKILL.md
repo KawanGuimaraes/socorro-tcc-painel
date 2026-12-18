@@ -34,4 +34,16 @@ de `painel/dados/chave-claude-code.txt`).
 - Para o trabalho em si (auditoria, ABNT, fontes), use as skills `auditoria-banca`, `revisao-abnt` e
   `checagem-fontes`.
 
+## IA e edital
+
+- `ia_e_edital` mostra as regras do edital sobre IA, o registro de uso de IA e os alertas do pedido.
+- Para preencher as regras, leia o edital ou manual na pasta `modelos` e proponha ao Kawan; só chame
+  `salvar_regras_ia` depois do ok. O que o documento não diz fica `nao_diz`: nunca suponha.
+- Sempre que você usar IA no texto de um pedido (tradução do resumo, roteiro de slides…), chame
+  `registrar_uso_ia`. Se o edital veda o uso, não faça: avise o Kawan.
+- `alerta_detector_ia` + `ver_alerta_ia`: é só alerta para revisar. Nunca apresente como porcentagem de IA,
+  nunca como prova e nunca reescreva o texto do aluno para "passar" no detector. Trecho em alerta: o aluno
+  reescreve com as próprias palavras ou declara o uso.
+- `gerar_declaracao_ia` cria a declaração em `entregas`; o aluno confere, completa e assina.
+
 Ao terminar, diga ao Kawan em poucas linhas o que mudou no painel.

@@ -230,6 +230,41 @@ const MIGRACOES: string[] = [
     em TEXT NOT NULL
   );
   `,
+  // 5: IA e edital (regras do edital, registro do uso de IA e alertas do detector)
+  `
+  CREATE TABLE regras_ia (
+    pedido_id INTEGER PRIMARY KEY REFERENCES pedidos(id) ON DELETE CASCADE,
+    regras_json TEXT NOT NULL,
+    autor TEXT NOT NULL,
+    atualizado_em TEXT NOT NULL
+  );
+  CREATE TABLE uso_ia (
+    id INTEGER PRIMARY KEY,
+    pedido_id INTEGER NOT NULL REFERENCES pedidos(id) ON DELETE CASCADE,
+    uso TEXT NOT NULL,
+    ferramenta TEXT NOT NULL,
+    origem TEXT NOT NULL,
+    descricao TEXT,
+    trecho TEXT,
+    caracteres INTEGER,
+    fora_da_regra INTEGER NOT NULL DEFAULT 0,
+    autor TEXT NOT NULL,
+    em TEXT NOT NULL
+  );
+  CREATE INDEX uso_ia_pedido ON uso_ia(pedido_id, em);
+  CREATE TABLE alertas_ia (
+    id INTEGER PRIMARY KEY,
+    pedido_id INTEGER NOT NULL REFERENCES pedidos(id) ON DELETE CASCADE,
+    origem TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'rodando',
+    resultado_json TEXT,
+    erro TEXT,
+    autor TEXT NOT NULL,
+    criado_em TEXT NOT NULL,
+    concluido_em TEXT
+  );
+  CREATE INDEX alertas_ia_pedido ON alertas_ia(pedido_id, criado_em);
+  `,
 ];
 
 fs.mkdirSync(PASTA_DADOS, { recursive: true });

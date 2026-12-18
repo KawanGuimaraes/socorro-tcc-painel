@@ -2,6 +2,7 @@
 // Todo texto que vem de fora (WhatsApp, redes) passa por esc() antes de ir para a tela.
 
 import { telaEscrita } from "./escrita.js";
+import { telaIa } from "./integridade.js";
 
 // ------------------------------------------------------------------ utilidades
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -529,7 +530,7 @@ const TELAS = {
       html: html`
         <div class="topo"><div class="linha">${avatar(c.nome, 40)}<div><h1>Área de trabalho · ${c.nome || "Cliente"}</h1>
           <p class="mudo pequeno">Pedido #${p.id} · ${p.titulo || p.tipo_trabalho || "sem título"} · ${c.instituicao || "instituição não informada"} · ${seloEtapa(p.etapa)}</p></div></div>
-          <div class="acoes"><a class="botao" href="#/pedido/${p.id}">Voltar ao pedido</a><a class="botao" href="#/fontes/${p.id}">📚 Fontes</a><a class="botao" href="#/escrita?pedido=${p.id}">✍️ Auxiliar de escrita</a><button data-acao="abrir-pasta">📂 Abrir pasta</button></div></div>
+          <div class="acoes"><a class="botao" href="#/pedido/${p.id}">Voltar ao pedido</a><a class="botao" href="#/fontes/${p.id}">📚 Fontes</a><a class="botao" href="#/escrita?pedido=${p.id}">✍️ Auxiliar de escrita</a><a class="botao" href="#/ia/${p.id}">🛡️ IA e edital</a><button data-acao="abrir-pasta">📂 Abrir pasta</button></div></div>
         <div class="nota info" style="margin-bottom:14px">Pasta no seu computador: <code>${t.pasta}</code><br>
           <b>Com o Claude Code</b> aberto na pasta do painel, peça por exemplo: <i>"${prompt}"</i> <button class="mini" data-acao="copiar" data-texto="${prompt}">Copiar pedido</button></div>
         <div class="grade g2" style="align-items:start">
@@ -600,6 +601,10 @@ const TELAS = {
 
   // ================================================================ AUXILIAR DE ESCRITA (public/escrita.js)
   escrita: (_, params) => telaEscrita(params, { html, cru, api, get, aviso }),
+
+  // ================================================================ IA E EDITAL (public/integridade.js)
+  ia: (id) => (id ? telaIa(Number(id), { html, cru, api, get, aviso, aoEnviar, aoClicar, dataHora, desenhar })
+    : escolherPedido("IA e edital", "ia", "Regras do edital sobre IA, registro do uso de IA, declaração e alerta do detector.")),
 
   // ================================================================ FONTES: checagem e pesquisa
   async fontes(id) {
@@ -739,6 +744,12 @@ const TELAS = {
             <label>Chave do OpenAlex (opcional) <input name="chaveOpenalex" type="password" autocomplete="off" placeholder="${c.fontes?.chaveOpenalex ? `${c.fontes.chaveOpenalex} (deixe vazio para manter)` : "só se você criou uma em openalex.org"}"></label></div>
           <div><button class="primario mini">Salvar</button></div>
         </form>
+        <form class="cartao form" id="cfg-detector" style="margin-top:14px"><h2>Detector de IA (IA e edital) <span class="etq ${c.detector.status === "pronto" ? "ok" : c.detector.status === "erro" ? "erro" : ""}">${c.detector.status}</span></h2>
+          <p class="pequeno fraco" style="margin-top:-6px">O alerta do detector roda no seu computador com Python (Binoculars). Na primeira vez: instale o Python 3.10+ e rode <code>pip install -r detector-ia/requirements.txt</code>; na primeira análise ele baixa uns 6 GB de modelos. Depois de 15 minutos parado ele fecha sozinho.</p>
+          ${c.detector.status === "erro" ? html`<div class="nota erro mini">${c.detector.mensagem}</div>` : ""}
+          <label>Comando do Python <input name="python" value="${c.detector.python}" placeholder="python, py ou C:\\...\\python.exe"></label>
+          <div class="linha"><button class="primario mini">Salvar</button>${c.detector.status === "pronto" ? html`<button type="button" class="mini" data-acao="parar-detector">Fechar o detector agora</button>` : ""}</div>
+        </form>
         <div class="cartao" style="margin-top:14px"><h2>Claude Code</h2>
           <p class="pequeno">O Claude Code conversa com o painel pelo conector MCP (já configurado no <code>.mcp.json</code> do repositório). Ele precisa de uma chave: crie abaixo e ela é salva em <code>${c.arquivoChave}</code>, onde o conector lê sozinho.</p>
           <div class="nota mini">Use o Claude Code com você presente: peça "veja as conversas sem resposta e me sugira respostas" ou "faça a auditoria do pedido 12". Deixar a assinatura do Claude respondendo clientes sozinha 24 h não é permitido pelos termos da Anthropic; para isso existe o bot, com a IA acima.</div>
@@ -750,7 +761,9 @@ const TELAS = {
         el.querySelectorAll('input[name="modo"]').forEach((r) => r.addEventListener("change", async () => { try { await api("PUT", "/api/conexoes/atendente", { modo: r.value }); aviso("Triagem atualizada"); } catch (e) { aviso(e.message, true); } desenhar(); }));
         aoEnviar(el, ".provedor", (x, f) => api("PUT", `/api/conexoes/ia/${f.dataset.id}`, x), () => { aviso("Salvo"); desenhar(); });
         aoEnviar(el, "#cfg-fontes", (x) => api("PUT", "/api/conexoes/fontes", x), () => { aviso("Salvo"); desenhar(); });
+        aoEnviar(el, "#cfg-detector", (x) => api("PUT", "/api/ia/detector", x), () => { aviso("Salvo"); desenhar(); });
         aoClicar(el, {
+          "parar-detector": async () => { await api("POST", "/api/ia/detector/parar"); desenhar(); },
           testar: async (b) => { aviso("Testando…"); const r = await api("POST", `/api/conexoes/ia/${b.dataset.id}/testar`); aviso(r.mensagem, !r.ok); },
           ativar: async (b) => { await api("POST", `/api/conexoes/ia/${b.dataset.id}/ativar`); aviso("IA em uso trocada"); desenhar(); },
           remover: async (b) => { await api("DELETE", `/api/conexoes/ia/${b.dataset.id}`); desenhar(); },

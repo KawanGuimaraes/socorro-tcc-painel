@@ -168,6 +168,50 @@ servidor.registerTool("gerar_lista_de_leituras", {
   inputSchema: { pedido: id },
 }, embrulhar(({ pedido }) => api("POST", `/pedidos/${pedido}/fontes/documento`)));
 
+const USOS_IA = ["forma", "clareza", "reescrita", "estrutura", "traducao", "fontes", "referencial", "dados", "slides"] as const;
+const situacao = z.enum(["permitido", "vedado", "nao_diz"]);
+
+servidor.registerTool("ia_e_edital", {
+  description: "IA e edital do pedido: regras do edital sobre IA (usos permitidos/vedados, declaração, detector), registro de uso de IA, " +
+    "últimos alertas do detector, arquivos legíveis e manuais da pasta modelos (com caminho, para ler o edital).",
+  inputSchema: { pedido: id },
+}, embrulhar(({ pedido }) => api("GET", `/pedidos/${pedido}/ia`)));
+
+servidor.registerTool("salvar_regras_ia", {
+  description: "Salva as regras de IA do edital/regulamento do pedido. Tire cada regra do documento da instituição (cite artigo/página em observacoes); " +
+    "o que o documento não diz fica nao_diz, nunca suponha. Mostre ao Kawan antes de salvar. Usos: forma (ortografia/gramática), clareza, reescrita, " +
+    "estrutura, traducao, fontes, referencial (redação do referencial teórico), dados, slides.",
+  inputSchema: {
+    pedido: id, documento: z.string().describe("Nome do edital, regulamento ou manual"), link: z.string().optional(),
+    usos: z.object(Object.fromEntries(USOS_IA.map((u) => [u, situacao.optional()]))),
+    declaracao: z.enum(["obrigatoria", "nao_exige", "nao_diz"]), ondeDeclarar: z.string().optional(),
+    detector: z.enum(["usa", "nao_usa", "nao_diz"]), observacoes: z.string().optional(),
+  },
+}, embrulhar(({ pedido, ...resto }) => api("PUT", `/pedidos/${pedido}/ia/regras`, resto)));
+
+servidor.registerTool("registrar_uso_ia", {
+  description: "Registra no pedido um uso de IA feito fora do auxiliar de escrita (inclusive pelo Claude Code, como tradução do resumo ou roteiro de slides). " +
+    "Se o edital veda o uso, é recusado: avise o Kawan em vez de forçar.",
+  inputSchema: { pedido: id, uso: z.enum(USOS_IA), ferramenta: z.string().describe("Ex.: Claude Code (Claude), ChatGPT, Gemini"), descricao: z.string().optional(), trecho: z.string().optional() },
+}, embrulhar(({ pedido, ...resto }) => api("POST", `/pedidos/${pedido}/ia/uso`, { ...resto, origem: "Claude Code" })));
+
+servidor.registerTool("gerar_declaracao_ia", {
+  description: "Gera entregas/declaracao-uso-de-ia.docx a partir do registro de uso de IA do pedido, para o aluno conferir e assinar. Não envia nada.",
+  inputSchema: { pedido: id },
+}, embrulhar(({ pedido }) => api("POST", `/pedidos/${pedido}/ia/declaracao`)));
+
+servidor.registerTool("alerta_detector_ia", {
+  description: "Começa o alerta do detector de IA (Binoculars, local) num arquivo do pedido ou texto colado. Devolve o id; veja com ver_alerta_ia. " +
+    "É só alerta para revisar: nunca apresente como porcentagem de IA nem como prova. Trecho em alerta → o aluno reescreve com as próprias palavras ou declara o uso. " +
+    "Nunca reescreva o texto para 'passar' no detector.",
+  inputSchema: { pedido: id, arquivo: z.object({ pasta: z.enum(["cliente", "modelos", "trabalho"]), nome: z.string() }).optional(), texto: z.string().optional() },
+}, embrulhar(({ pedido, ...resto }) => api("POST", `/pedidos/${pedido}/ia/alerta`, resto)));
+
+servidor.registerTool("ver_alerta_ia", {
+  description: "Resultado de um alerta do detector: status (rodando, pronto, erro) e, por trecho, pontuação e nível (alerta, atencao, ok).",
+  inputSchema: { alerta: id },
+}, embrulhar(({ alerta }) => api("GET", `/ia/alerta/${alerta}`)));
+
 servidor.registerTool("registrar_entrega", {
   description: "Registra o que foi entregue (move o pedido para Entregue e fecha revisões abertas). Só depois de o Kawan aprovar.",
   inputSchema: { pedido: id, descricao: z.string(), arquivo: z.string().optional() },

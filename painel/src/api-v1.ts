@@ -12,6 +12,7 @@ import { aleatorio, sha256 } from "./cripto.js";
 import { agora, inserir, registrarHistorico, rodar, todos, um } from "./db.js";
 import * as N from "./negocio.js";
 import * as F from "./fontes/index.js";
+import * as I from "./integridade.js";
 import * as T from "./trabalho.js";
 import * as W from "./whatsapp.js";
 
@@ -148,6 +149,18 @@ export const ROTAS_V1: RotaV1[] = [
     "Separa uma fonte para a lista de leitura {doi | openalex | isbn, nota}. Os dados são buscados de novo na base."],
   ["POST", /^\/api\/v1\/pedidos\/(\d+)\/fontes\/documento$/, ({ params }) => ({ ok: true, ...F.gerarDocumentoSugeridas(Number(params[0])) }),
     "Gera entregas/fontes-sugeridas.docx com as fontes separadas (não envia ao cliente)."],
+  ["GET", /^\/api\/v1\/pedidos\/(\d+)\/ia$/, ({ params }) => ({ ok: true, ...I.areaIa(Number(params[0])) }),
+    "IA e edital do pedido: regras do edital (usos permitidos/vedados, declaração, detector), registro de uso de IA, últimos alertas do detector, arquivos legíveis e manuais em modelos/."],
+  ["PUT", /^\/api\/v1\/pedidos\/(\d+)\/ia\/regras$/, async ({ params, corpo, quem }) => ({ ok: true, regras: I.salvarRegras(Number(params[0]), await corpo(), quem) }),
+    "Salva as regras de IA do edital {documento, link, usos:{forma|clareza|reescrita|estrutura|traducao|fontes|referencial|dados|slides: permitido|vedado|nao_diz}, declaracao: obrigatoria|nao_exige|nao_diz, ondeDeclarar, detector: usa|nao_usa|nao_diz, observacoes}."],
+  ["POST", /^\/api\/v1\/pedidos\/(\d+)\/ia\/uso$/, async ({ params, corpo, quem }) => ({ ok: true, ...I.registrarUso(Number(params[0]), await corpo(), quem) }),
+    "Registra um uso de IA {uso, ferramenta, descricao, trecho, ignorarRegra}. Uso vedado pelo edital é recusado sem ignorarRegra."],
+  ["POST", /^\/api\/v1\/pedidos\/(\d+)\/ia\/declaracao$/, ({ params }) => ({ ok: true, ...I.gerarDeclaracao(Number(params[0])) }),
+    "Gera entregas/declaracao-uso-de-ia.docx a partir do registro (não envia ao cliente)."],
+  ["POST", /^\/api\/v1\/pedidos\/(\d+)\/ia\/alerta$/, async ({ params, corpo, quem }) => ({ ok: true, ...I.iniciarAlerta(Number(params[0]), await corpo(), quem) }),
+    "Começa o alerta do detector de IA (Binoculars local) {texto | arquivo: {pasta, nome}}. Devolve o id; consulte em /ia/alerta/{id}."],
+  ["GET", /^\/api\/v1\/ia\/alerta\/(\d+)$/, ({ params }) => ({ ok: true, ...I.verAlerta(Number(params[0])) }),
+    "Resultado do alerta: status rodando|pronto|erro e, por trecho, pontuação e nível alerta|atencao|ok."],
   ["GET", /^\/api\/v1\/revistas$/, ({ q }) => ({ ok: true, revistas: T.buscarRevistas(q.get("q") ?? "") }), "Catálogo de revistas (para artigos). ?q=área, norma ou nome"],
   ["POST", /^\/api\/v1\/pedidos\/(\d+)\/entregas$/, async ({ params, corpo }) => ({ ok: true, id: N.registrarEntrega(Number(params[0]), await corpo()) }), "Registra entrega {descricao, arquivo}. Move o pedido para Entregue e fecha revisões abertas."],
   ["POST", /^\/api\/v1\/pedidos\/(\d+)\/revisoes$/, async ({ params, corpo }) => ({ ok: true, id: N.abrirRevisao(Number(params[0]), await corpo()) }), "Abre rodada de revisão {descricao, prazo}."],
