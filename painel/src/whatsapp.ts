@@ -1,6 +1,6 @@
 /**
  * Liga o bot do WhatsApp (bot-whatsapp/) dentro do painel e transforma cada conversa em cliente + pedido.
- * O bot continua o mesmo: Baileys por QR code, triagem com o Claude, resumo no seu WhatsApp.
+ * O bot continua o mesmo: Baileys por QR code, triagem pelo roteiro sem IA, resumo no seu WhatsApp.
  * O painel só escuta os eventos dele e grava no banco.
  */
 import fs from "node:fs/promises";
@@ -8,10 +8,12 @@ import path from "node:path";
 
 import QRCode from "qrcode";
 
+import { normalizarNumero, pedeParar, variantes } from "../../bot-whatsapp/src/regras.js";
 import { config, RAIZ_BOT } from "./config.js";
 import { agora, atualizar, inserir, registrarHistorico, rodar, todos, um } from "./db.js";
-import { chamarIa, lerAtendente } from "./ia.js";
+import { ErroValidacao } from "./negocio.js";
 import { avisar } from "./sse.js";
+import { bloqueio, bloqueioPrimeira, lerAtendente, reservar, resumoTravas } from "./travas.js";
 
 // O bot grava fichas, resumos e arquivos em bot-whatsapp/dados e a sessão em bot-whatsapp/.sessao,
 // os mesmos lugares de quando ele roda sozinho com `npm start`.
@@ -40,7 +42,7 @@ const estado = {
   dono: Boolean(config.dono),
 };
 
-export const estadoWhatsapp = () => ({ ...estado, qr: undefined });
+export const estadoWhatsapp = () => ({ ...estado, qr: undefined, travas: resumoTravas() });
 
 export async function iniciarWhatsapp() {
   if (config.semWhatsapp) {
@@ -49,6 +51,13 @@ export async function iniciarWhatsapp() {
     await importarFichasExistentes().catch((e) => console.error("[whatsapp] importação:", e));
     return;
   }
+  if (!(await carregarBot())) return;
+  await importarFichasExistentes().catch((e) => console.error("[whatsapp] importação:", e));
+  await conectar();
+}
+
+/** Carrega o bot, liga o roteiro, as travas e os avisos. Ainda sem canal: os testes usam um canal falso daqui. */
+export async function carregarBot() {
   try {
     const [atendimento, ev, armazenamento] = await Promise.all([
       import("../../bot-whatsapp/src/atendimento.js"),
@@ -59,10 +68,11 @@ export async function iniciarWhatsapp() {
   } catch (e) {
     estado.erro = `Não consegui carregar o bot (rode "npm run instalar" na pasta principal): ${e instanceof Error ? e.message : e}`;
     console.error("[whatsapp]", estado.erro);
-    return;
+    return false;
   }
 
-  aplicarMotor();
+  await aplicarMotor();
+  bot.atendimento.usarTravas((telefone) => bloqueio(telefone));
   const { eventos } = bot;
   eventos.on("qr", async (qr) => {
     estado.qr = qr;
@@ -94,8 +104,11 @@ export async function iniciarWhatsapp() {
     avisar("mensagem", { telefone: m.telefone });
   }));
 
-  await importarFichasExistentes().catch((e) => console.error("[whatsapp] importação:", e));
+  return true;
+}
 
+async function conectar() {
+  if (!bot) return;
   try {
     if ((process.env.CANAL || "baileys") === "baileys") {
       const { iniciarBaileys } = await import("../../bot-whatsapp/src/canal/baileys.js");
@@ -106,14 +119,24 @@ export async function iniciarWhatsapp() {
       return;
     }
     estado.ativo = true;
+    // De minuto em minuto, responde quem escreveu fora do horário, na pausa ou depois do limite.
+    setInterval(() => void retomarAdiados(), 60_000).unref();
   } catch (e) {
     estado.erro = `Falha ao iniciar o WhatsApp: ${e instanceof Error ? e.message : e}`;
     console.error("[whatsapp]", estado.erro);
   }
 }
 
+export const retomarAdiados = () => bot?.atendimento.retomarAdiados().catch((e) => console.error("[whatsapp] adiados:", e));
+
+/** Quem escreveu e ainda espera o bot poder responder. */
+export async function esperandoBot() {
+  if (!bot) return [];
+  return (await bot.armazenamento.leadsAdiados()).map((telefone) => ({ telefone, ...(um<{ cliente_id: number; nome: string | null }>("SELECT id AS cliente_id, nome FROM clientes WHERE telefone = ?", telefone) ?? { cliente_id: null, nome: null }) }));
+}
+
 /**
- * Escolhe quem faz a triagem conforme Conexões → IA: roteiro (sem IA), a IA ativa, ou ninguém.
+ * Escolhe quem faz a triagem conforme Conexões: o roteiro (sem IA) ou ninguém.
  * Chame de novo sempre que a configuração mudar.
  */
 export async function aplicarMotor() {
@@ -121,11 +144,7 @@ export async function aplicarMotor() {
   estado.motor = modo;
   if (!bot) return;
   if (modo === "desligado") bot.atendimento.usarMotor(null);
-  else if (modo === "roteiro") bot.atendimento.usarMotor((await import("../../bot-whatsapp/src/roteiro.js")).motorRoteiro);
-  else {
-    const { criarMotorJson } = await import("../../bot-whatsapp/src/triagem-json.js");
-    bot.atendimento.usarMotor(criarMotorJson((p) => chamarIa({ ...p, maxTokens: 1500 }), "ia"));
-  }
+  else bot.atendimento.usarMotor((await import("../../bot-whatsapp/src/roteiro.js")).motorRoteiro);
   avisar("whatsapp", estadoWhatsapp());
 }
 
@@ -260,7 +279,8 @@ export async function conversaTriagem(telefone: string) {
         for (const b of blocos as { type: string; text?: string }[]) if (b.type === "text" && b.text?.trim()) linhas.push({ quem: "bot", texto: b.text.trim() });
       }
     }
-    return { estado: lead.estado, ficha: lead.ficha, arquivos: lead.arquivos.map((a) => ({ ...a, caminho: path.relative(PASTA_DADOS_BOT, a.caminho) })), linhas };
+    const relativos = (l: Lead["arquivos"] = []) => l.map((a) => ({ ...a, caminho: path.relative(PASTA_DADOS_BOT, a.caminho) }));
+    return { estado: lead.estado, ficha: lead.ficha, arquivos: relativos(lead.arquivos), audios: relativos(lead.audios), esperando: lead.adiado?.motivo ?? null, linhas };
   } catch {
     return null;
   }
@@ -273,10 +293,55 @@ export function arquivoSeguro(relativo: string) {
   return abs;
 }
 
-export async function enviarMensagem(telefone: string, texto: string) {
-  if (!bot || !estado.ativo) throw new Error("O WhatsApp não está ligado no painel.");
+/** A pessoa já escreveu para nós alguma vez? */
+async function jaEscreveu(telefone: string) {
+  if (um("SELECT 1 AS x FROM mensagens WHERE telefone = ? AND origem = 'cliente' LIMIT 1", telefone)) return true;
+  return Boolean((await conversaTriagem(telefone))?.linhas.some((l) => l.quem === "cliente"));
+}
+
+/** O cadastro passa a usar o número que o WhatsApp confirmou, senão a resposta da pessoa abriria outro cliente. */
+function corrigirTelefone(de: string, para: string) {
+  // O cadastro feito à mão pode estar sem o 55 ou sem o nono dígito.
+  const formas = [...new Set([de, ...variantes(normalizarNumero(de))].flatMap((n) => [n, n.replace(/^55(?=\d{10,11}$)/, "")]))].filter((n) => n !== para);
+  for (const forma of formas) {
+    rodar("UPDATE rascunhos SET telefone = ? WHERE telefone = ? AND status = 'pendente'", para, forma);
+    if (!um("SELECT 1 AS x FROM clientes WHERE telefone = ?", para)) rodar("UPDATE clientes SET telefone = ?, atualizado_em = ? WHERE telefone = ?", para, agora(), forma);
+  }
+}
+
+/**
+ * Envia pelo WhatsApp. `por` diz quem mandou:
+ *   kawan     escreveu no painel: sai na hora
+ *   rascunho  texto do Claude Code que o Kawan aprovou: só espera a pausa entre primeiras mensagens
+ *   claude    envio direto do Claude Code: passa por todas as travas
+ */
+export async function enviarMensagem(telefone: string, texto: string, por: "kawan" | "rascunho" | "claude" = "kawan") {
+  if (!bot?.atendimento.canalAtual()) throw new Error("O WhatsApp não está ligado no painel.");
   if (estado.conexao !== "conectado") throw new Error("O WhatsApp ainda não está conectado (leia o QR code na aba WhatsApp).");
-  await bot.atendimento.enviarDoPainel(telefone.replace(/\D/g, ""), texto);
+  const digitado = telefone.replace(/\D/g, "");
+  let tel = normalizarNumero(digitado);
+  let primeira = !(await jaEscreveu(tel));
+  if (primeira) {
+    // Confere o número (com e sem o nono dígito) antes de escrever para quem nunca chamou.
+    const canal = bot.atendimento.canalAtual();
+    const real = canal?.verificar ? await canal.verificar(tel) : tel;
+    if (!real) throw new ErroValidacao(`O número ${tel} não tem WhatsApp (testei com e sem o nono dígito).`);
+    tel = real;
+    corrigirTelefone(digitado, tel);
+    primeira = !(await jaEscreveu(tel));
+  }
+
+  let motivo: string | null = null;
+  if (por === "claude") {
+    const ultima = um<{ texto: string | null }>("SELECT texto FROM mensagens WHERE telefone = ? AND origem = 'cliente' ORDER BY em DESC, id DESC LIMIT 1", tel);
+    motivo = ultima?.texto && pedeParar(ultima.texto) ? "esta pessoa pediu para não receber mais mensagens" : bloqueio(tel);
+  }
+  if (!motivo && primeira && por !== "kawan") motivo = bloqueioPrimeira();
+  if (motivo) throw new ErroValidacao(`Não enviei: ${motivo}.${por === "claude" ? " Deixe como rascunho para o Kawan decidir." : ""}`);
+
+  const desfazer = reservar({ claude: por === "claude", primeira });
+  try { await bot.atendimento.enviarDoPainel(tel, texto); }
+  catch (e) { desfazer(); throw e; }
 }
 
 export async function definirAtendimento(telefone: string, quem: "humano" | "triagem") {

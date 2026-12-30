@@ -1,6 +1,6 @@
 /**
  * Triagem por roteiro: perguntas fixas, sem IA nenhuma. Funciona sem chave e sem custo.
- * Faz as mesmas perguntas da triagem com IA, uma por vez, pula o que a pessoa já respondeu e,
+ * Faz uma pergunta por vez, pula o que a pessoa já respondeu e,
  * no fim, manda o resumo para o Kawan. Se a pessoa pedir para falar com alguém, passa para ele.
  */
 import type { Lead } from "./armazenamento.js";
@@ -80,6 +80,7 @@ const PASSOS: Passo[] = [
 ];
 
 const ARQUIVO = /^\[a pessoa (enviou|tentou enviar) o arquivo/;
+export const AVISO_AUDIO = "[a pessoa mandou um áudio; já está guardado para o Kawan]";
 
 function urgencia(l: Lead) {
   const m = (l.ficha.prazo_entrega ?? "").match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
@@ -107,7 +108,8 @@ export const motorRoteiro: Motor = {
   nome: "roteiro",
   async responder(lead, textoNovo): Promise<ResultadoTurno> {
     const linhas = textoNovo.split("\n");
-    const texto = linhas.filter((x) => !ARQUIVO.test(x)).join("\n").trim();
+    const texto = linhas.filter((x) => !ARQUIVO.test(x) && x !== AVISO_AUDIO).join("\n").trim();
+    const soAudio = !texto && linhas.includes(AVISO_AUDIO);
     const mandouArquivo = linhas.some((x) => ARQUIVO.test(x));
     lead.historico.push({ role: "user", content: textoNovo });
     const r: ResultadoTurno = { respostas: [], acoes: [] };
@@ -125,6 +127,11 @@ export const motorRoteiro: Motor = {
       const prox = PASSOS.find((p) => !p.feito(lead))!;
       estado.roteiroPasso = prox.id;
       falar(`Oi! 😊 Aqui é o atendimento do *Socorro TCC*. Vou te fazer umas perguntas rápidas para o Kawan já chegar com o orçamento certo, tá?\n\n${prox.pergunta(lead)}`);
+      return r;
+    }
+
+    if (soAudio && !mandouArquivo) {
+      falar("Recebi o seu áudio e já guardei para o Kawan ouvir. 🎧 Por aqui eu só consigo ler texto: pode me responder por escrito?");
       return r;
     }
 

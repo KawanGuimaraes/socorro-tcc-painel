@@ -2,7 +2,8 @@
 
 A conexão com o WhatsApp deste projeto foi adaptada do **Garimpo**
 (https://github.com/matheusmongarde/garimpo), em especial `servicos/whatsapp/src/index.ts`
-(Baileys) e `src/app/api/whatsapp/meta/route.ts` (webhook da Meta).
+(Baileys) e `src/app/api/whatsapp/meta/route.ts` (webhook da Meta). As travas de envio
+(`src/regras.ts` e `../painel/src/travas.ts`) seguem as mesmas regras de lá.
 
 ```
 MIT License

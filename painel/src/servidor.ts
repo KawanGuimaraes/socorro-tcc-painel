@@ -13,7 +13,6 @@ import * as V1 from "./api-v1.js";
 import { config, RAIZ_PAINEL } from "./config.js";
 import { db, ETAPAS } from "./db.js";
 import * as E from "./escrita.js";
-import * as IA from "./ia.js";
 import * as I from "./medidor-ia.js";
 import * as N from "./negocio.js";
 import * as agenda from "./redes/agenda.js";
@@ -21,15 +20,16 @@ import { contasPublicas, desconectar, ErroApi, PLATAFORMAS, type Plataforma } fr
 import * as instagram from "./redes/instagram.js";
 import * as tiktok from "./redes/tiktok.js";
 import * as youtube from "./redes/youtube.js";
-import { assinar } from "./sse.js";
+import { assinar, avisar } from "./sse.js";
 import * as F from "./fontes/index.js";
 import * as T from "./trabalho.js";
+import * as TV from "./travas.js";
 import * as W from "./whatsapp.js";
 
 const PUBLICO = path.join(RAIZ_PAINEL, "public");
 const TIPOS: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml",
-  ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4", ".mov": "video/quicktime",
+  ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4", ".ogg": "audio/ogg", ".mov": "video/quicktime",
   ".webm": "video/webm", ".m4v": "video/mp4", ".pdf": "application/pdf", ".ico": "image/x-icon",
 };
 
@@ -170,15 +170,15 @@ const ROTAS: Rota[] = [
   // ----------------------------------------------------------- auxiliar de escrita
   ["GET", /^\/api\/escrita$/, () => E.estado()],
   ["POST", /^\/api\/escrita\/checar$/, async (c) => ({ sugestoes: E.checarLocal((await c.corpo()).texto) })],
-  ["POST", /^\/api\/escrita\/revisar$/, async (c) => {
-    try { return await E.revisarComIa(await c.corpo()); }
-    catch (e) { if (e instanceof IA.ErroIa) throw new N.ErroValidacao(e.message); throw e; }
-  }],
+  ["POST", /^\/api\/escrita\/revisoes$/, async (c) => E.pedirRevisao(await c.corpo())],
+  ["GET", /^\/api\/escrita\/revisoes\/(\d+)$/, (c) => E.verRevisao(id(c))],
+  ["DELETE", /^\/api\/escrita\/revisoes\/(\d+)$/, (c) => { E.apagarRevisao(id(c)); return { ok: true }; }],
   ["POST", /^\/api\/escrita\/salvar$/, async (c) => E.salvarNoPedido(await c.corpo())],
   ["GET", /^\/api\/financeiro$/, (c) => N.financeiro(c.url.searchParams.get("mes") || undefined)],
 
   // ----------------------------------------------------------- WhatsApp
-  ["GET", /^\/api\/whatsapp$/, () => ({ ...W.estadoWhatsapp(), conversas: W.ultimasConversas() })],
+  ["GET", /^\/api\/whatsapp$/, async () => ({ ...W.estadoWhatsapp(), conversas: W.ultimasConversas(), esperando: await W.esperandoBot(), rascunhos: V1.rascunhosPendentes() })],
+  ["PUT", /^\/api\/whatsapp\/travas$/, async (c) => { TV.salvarTravas(await c.corpo()); avisar("whatsapp", W.estadoWhatsapp()); void W.retomarAdiados(); return { ok: true }; }],
   ["POST", /^\/api\/whatsapp\/novo-qr$/, async () => { await W.novoQr(); return { ok: true }; }],
   ["POST", /^\/api\/whatsapp\/enviar$/, async (c) => {
     const { telefone, texto } = await c.corpo();
@@ -199,14 +199,10 @@ const ROTAS: Rota[] = [
     return SEM_RESPOSTA;
   }],
 
-  // ----------------------------------------------------------- Conexões: IA, modo do atendente, API do Claude Code
+  // ----------------------------------------------------------- Conexões: quem faz a triagem, fontes, medidor e Claude Code
   ["PUT", /^\/api\/conexoes\/fontes$/, async (c) => { F.salvarConfigFontes(await c.corpo()); return { ok: true }; }],
-  ["GET", /^\/api\/conexoes$/, () => ({ fontes: F.resumoConfigFontes(), detector: I.estadoDetector(), ia: IA.resumoIa(), chaves: V1.listarChaves(), arquivoChave: path.relative(path.resolve(RAIZ_PAINEL, ".."), V1.ARQUIVO_CHAVE) })],
-  ["PUT", /^\/api\/conexoes\/ia\/(\w+)$/, async (c) => { IA.salvarProvedor(c.params[0]!, await c.corpo()); return { ok: true }; }],
-  ["DELETE", /^\/api\/conexoes\/ia\/(\w+)$/, async (c) => { IA.removerProvedor(c.params[0]!); await W.aplicarMotor(); return { ok: true }; }],
-  ["POST", /^\/api\/conexoes\/ia\/(\w+)\/testar$/, (c) => IA.testarIa(c.params[0]!)],
-  ["POST", /^\/api\/conexoes\/ia\/(\w+)\/ativar$/, async (c) => { IA.ativarProvedor(c.params[0]!); await W.aplicarMotor(); return { ok: true }; }],
-  ["PUT", /^\/api\/conexoes\/atendente$/, async (c) => { IA.salvarAtendente((await c.corpo()).modo); await W.aplicarMotor(); return { ok: true }; }],
+  ["GET", /^\/api\/conexoes$/, () => ({ fontes: F.resumoConfigFontes(), detector: I.estadoDetector(), atendente: TV.lerAtendente().modo, chaves: V1.listarChaves(), arquivoChave: path.relative(path.resolve(RAIZ_PAINEL, ".."), V1.ARQUIVO_CHAVE) })],
+  ["PUT", /^\/api\/conexoes\/atendente$/, async (c) => { TV.salvarAtendente((await c.corpo()).modo); await W.aplicarMotor(); return { ok: true }; }],
   ["POST", /^\/api\/conexoes\/chaves$/, async (c) => V1.novaChave(String((await c.corpo()).nome ?? "Claude Code"))],
   ["DELETE", /^\/api\/conexoes\/chaves\/(\d+)$/, (c) => { V1.revogarChave(id(c)); return { ok: true }; }],
   ["GET", /^\/api\/rascunhos$/, () => V1.rascunhosPendentes()],
@@ -316,8 +312,8 @@ export const servidor = http.createServer(async (req, res) => {
 if (process.argv[1] && path.resolve(process.argv[1]).toLowerCase() === path.resolve(RAIZ_PAINEL, "src", "servidor.ts").toLowerCase()) {
   servidor.listen(config.porta, "127.0.0.1", () => {
     console.log(`\n  Socorro TCC · painel em http://localhost:${config.porta}\n`);
-    const modo = IA.lerAtendente().modo;
-    console.log(`  Triagem do WhatsApp: ${modo === "ia" ? `IA (${IA.iaAtiva()?.nome ?? "?"})` : modo === "roteiro" ? "roteiro sem IA" : "desligada (você responde)"}. Troque em Conexões.`);
+    const { modo } = TV.lerAtendente();
+    console.log(`  Triagem do WhatsApp: ${modo === "roteiro" ? "roteiro sem IA" : "desligada (você responde)"}. Troque em Conexões.`);
     if (!config.dono) console.warn("  [aviso] DONO_WHATSAPP vazio: resumos e lembretes não chegam no seu WhatsApp (ficam no painel).");
   });
   servidor.on("error", (e: NodeJS.ErrnoException) => {

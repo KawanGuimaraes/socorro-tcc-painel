@@ -50,7 +50,7 @@ const servidor = new McpServer({ name: "painel-socorro-tcc", version: "0.3.0" },
   instructions:
     "Painel local do Socorro TCC (serviço de avaliação e revisão de trabalhos acadêmicos). Antes de agir, leia a skill do projeto " +
     "(.claude/skills/operar-painel). Regras: nunca escrever o trabalho pelo aluno; não dar preço, prazo nem prometer nota sem o Kawan; " +
-    "mensagens curtas de WhatsApp; na dúvida, crie rascunho em vez de enviar. Uso acompanhado pelo Kawan, nunca em laço automático.",
+    "mensagens curtas de WhatsApp; na dúvida, crie rascunho em vez de enviar; se o painel disser \"Não enviei\", não contorne a trava. Uso acompanhado pelo Kawan, nunca em laço automático.",
 });
 
 const id = z.number().int().positive();
@@ -59,7 +59,7 @@ servidor.registerTool("resumo_do_dia", { description: "Funil de pedidos, prazos 
   embrulhar(() => api("GET", "/resumo")));
 
 servidor.registerTool("conversas_sem_resposta", {
-  description: "Contatos do WhatsApp com mensagem de cliente ainda sem resposta.",
+  description: "Contatos do WhatsApp com mensagem de cliente ainda sem resposta (respostas automáticas já ficam de fora).",
   inputSchema: { desde: z.string().optional().describe("Data/hora ISO; padrão: últimas 24 h") },
 }, embrulhar(({ desde }) => api("GET", `/conversas/novas${desde ? `?desde=${encodeURIComponent(desde)}` : ""}`)));
 
@@ -69,7 +69,7 @@ servidor.registerTool("ver_conversa", {
 }, embrulhar(({ telefone }) => api("GET", `/conversas/${telefone.replace(/\D/g, "")}`)));
 
 servidor.registerTool("enviar_whatsapp", {
-  description: "Envia uma mensagem pelo WhatsApp do Socorro TCC. Só use quando o Kawan pediu para enviar; senão, use criar_rascunho.",
+  description: "Envia uma mensagem pelo WhatsApp do Socorro TCC. Só use quando o Kawan pediu para enviar; senão, use criar_rascunho. Respeita as travas do painel: horário, pausa, limites e 20 a 45 min entre primeiras mensagens.",
   inputSchema: { telefone: z.string(), texto: z.string().max(4000) },
   annotations: { destructiveHint: true, openWorldHint: true },
 }, embrulhar(({ telefone, texto }) => api("POST", "/conversas/enviar", { telefone, texto })));
@@ -78,6 +78,23 @@ servidor.registerTool("criar_rascunho", {
   description: "Deixa uma resposta para o Kawan revisar e enviar pelo painel (ficha do cliente).",
   inputSchema: { telefone: z.string(), texto: z.string().max(4000) },
 }, embrulhar(({ telefone, texto }) => api("POST", "/rascunhos", { telefone, texto })));
+
+servidor.registerTool("revisoes_de_texto", { description: "Trechos que o Kawan colou no auxiliar de escrita e pediu para você revisar." },
+  embrulhar(() => api("GET", "/escrita/revisoes")));
+
+servidor.registerTool("ver_revisao_de_texto", {
+  description: "O texto de uma revisão pedida e as regras do modo (forma, clareza ou reescrita). Siga as regras e devolva com devolver_revisao_de_texto.",
+  inputSchema: { revisao: id },
+}, embrulhar(({ revisao }) => api("GET", `/escrita/revisoes/${revisao}`)));
+
+servidor.registerTool("devolver_revisao_de_texto", {
+  description: "Devolve a revisão para o painel, onde o Kawan aceita ou descarta cada mudança. Modos forma e clareza: correcoes. Modo reescrita: reescrito e observacoes.",
+  inputSchema: {
+    revisao: id,
+    correcoes: z.array(z.object({ original: z.string().describe("copiado exatamente do texto"), sugestao: z.string(), motivo: z.string(), tipo: z.string() })).max(300).optional(),
+    reescrito: z.string().optional(), observacoes: z.string().optional(),
+  },
+}, embrulhar(({ revisao, ...resto }) => api("POST", `/escrita/revisoes/${revisao}`, resto)));
 
 servidor.registerTool("listar_pedidos", {
   description: "Pedidos, com cliente, etapa, valores, prazos e pendências.",

@@ -1,6 +1,5 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import type Anthropic from "@anthropic-ai/sdk";
 
 import { config } from "./config.js";
 import { eventos } from "./eventos.js";
@@ -31,10 +30,14 @@ export type Lead = {
   estado: "triagem" | "humano" | "concluida";
   ficha: Ficha;
   arquivos: { nome: string; caminho: string; em: string }[];
-  /** Histórico no formato da API do Claude (inclui as chamadas de ferramenta). */
-  historico: Anthropic.Beta.Messages.BetaMessageParam[];
+  /** Mensagens de voz (.ogg), separadas dos arquivos do trabalho. */
+  audios?: { nome: string; caminho: string; em: string }[];
+  /** Conversa da triagem. Fichas antigas, da época da triagem com IA, podem ter blocos em vez de texto. */
+  historico: { role: "user" | "assistant"; content: string | { type: string; text?: string }[] }[];
+  /** Mensagens que chegaram com o bot travado (horário, pausa ou limite) e ainda esperam resposta. */
+  adiado?: { texto: string; desde: string; motivo: string };
   resumoEnviadoEm?: string;
-  /** Só na triagem por roteiro: qual pergunta foi feita por último. */
+  /** Qual pergunta foi feita por último. */
   roteiroPasso?: string;
 };
 
@@ -57,6 +60,20 @@ export async function salvarLead(lead: Lead) {
   await fs.writeFile(tmp, JSON.stringify(lead, null, 2));
   await fs.rename(tmp, arquivoDo(lead.telefone));
   emitir(() => eventos.emit("lead", lead));
+}
+
+/** Telefones com mensagem esperando o bot poder responder. */
+export async function leadsAdiados() {
+  const nomes = await fs.readdir(dir("leads")).catch(() => [] as string[]);
+  const out: string[] = [];
+  for (const n of nomes) {
+    if (!n.endsWith(".json")) continue;
+    try {
+      const lead = JSON.parse(await fs.readFile(dir("leads", n), "utf8")) as Lead;
+      if (lead.adiado && lead.estado === "triagem") out.push(lead.telefone);
+    } catch { /* ficha quebrada: ignora */ }
+  }
+  return out;
 }
 
 /** Chama um ouvinte sem deixar um erro dele interromper o bot. */

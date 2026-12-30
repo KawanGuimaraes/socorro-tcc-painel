@@ -13,7 +13,7 @@ Aqui ficam:
 - `painel/`: servidor Node 22 + SQLite (`node:sqlite`) + interface em HTML/CSS/JS puro, sem build.
   Pedidos, clientes, pagamentos, entregas, revisões, reclamações, agenda de posts, redes, Conexões e a
   área de trabalho de cada pedido (arquivos, modelos da instituição, checklist ABNT, parecer banca) e o
-  auxiliar de escrita (`#/escrita`: checagem rápida sem IA, forma, clareza e reescrita, sempre com aceite do Kawan).
+  auxiliar de escrita (`#/escrita`: checagem rápida no painel; forma, clareza e reescrita feitas por você, sempre com aceite do Kawan).
   Na área de trabalho, a tela Fontes (`#/fontes/<id>`) checa as referências no Crossref, OpenAlex e Open Library
   e pesquisa fontes para sugerir. Referência que a base não tem nunca é inventada; o Google Acadêmico entra só como link.
   O Medidor de IA (`#/medidor`) é uma ferramenta avulsa, fora dos pedidos e do fluxo de trabalho: só roda quando o
@@ -40,8 +40,11 @@ Aqui ficam:
 
 - Uso **acompanhado**: o Kawan pede, você faz, ele confere. Não crie laço, agendamento, serviço ou script
   que use a assinatura do Claude para responder clientes sozinho (os termos da Anthropic não permitem).
-  Atendimento automático é o bot, com a IA configurada em Conexões (chave de API própria).
-- Para responder cliente, prefira rascunho (`criar_rascunho`); o Kawan aprova na ficha.
+  O painel não usa nenhuma outra IA (decisão do Kawan em 30/12/2026): não adicione provedor nem chave de IA.
+  O único atendimento automático é o roteiro de perguntas do bot, sem IA.
+- Para responder cliente, prefira rascunho (`criar_rascunho`); o Kawan aprova na aba WhatsApp ou na ficha.
+- As travas (`painel/src/travas.ts`: horário, pausa geral, limites, 20 a 45 min entre primeiras mensagens)
+  valem para o bot e para `enviar_whatsapp`. Se vier "Não enviei", não contorne: deixe rascunho e avise.
 - Arquivos do cliente em `painel/dados/pedidos/<id>-<nome>/cliente/` nunca são alterados; trabalhe em
   `trabalho/` e entregue em `entregas/`.
 - Se as ferramentas MCP não aparecerem: o painel precisa estar aberto (`npm run painel`) e a chave criada
@@ -52,7 +55,7 @@ Aqui ficam:
 - O servidor só escuta em 127.0.0.1, confere o Host e exige `x-painel: 1` nas mudanças. `/api/v1` exige
   `Authorization: Bearer stcc_…` (guardada só como hash). Não afrouxe isso.
 - Todo texto vindo de cliente passa por `esc()` na interface.
-- Chaves de IA e tokens das redes ficam cifrados no banco (AES-256-GCM); nada de segredo em arquivo
+- Tokens das redes e chaves das bases de fontes ficam cifrados no banco (AES-256-GCM); nada de segredo em arquivo
   versionado.
 - **Não comite** `.env`, `painel/dados/`, `bot-whatsapp/dados/`, `bot-whatsapp/.sessao/` nem os PDFs de
   `materiais/`. São dados de clientes ou arquivos pesados.
@@ -67,5 +70,4 @@ Aqui ficam:
 ## Pendências (perguntar ao Kawan, nunca inventar)
 
 - Número do WhatsApp do Socorro TCC e o `DONO_WHATSAPP` (pessoal) no `bot-whatsapp/.env`.
-- Qual IA usar na triagem (Gemini grátis para testar; Claude/Anthropic depois) ou ficar no roteiro.
 - Apps de desenvolvedor do Instagram, TikTok e Google (YouTube), se ele quiser publicar pelo painel.

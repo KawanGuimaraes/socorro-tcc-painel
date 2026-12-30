@@ -2,9 +2,8 @@ import type { Lead } from "./armazenamento.js";
 
 /**
  * "Motor" da triagem: recebe o lead e o texto novo da pessoa, devolve o que responder e o que fazer.
- * Há três: o Claude com ferramentas (triagem.ts, padrão quando o bot roda sozinho com ANTHROPIC_API_KEY),
- * qualquer IA que responda JSON (triagem-json.ts, usado pelo painel com Gemini, OpenAI etc.)
- * e o roteiro de perguntas fixas, sem IA nenhuma (roteiro.ts).
+ * O único automático é o roteiro de perguntas fixas, sem IA (roteiro.ts). As conversas que pedem raciocínio
+ * são do Claude Code, com o Kawan presente, pelo conector do painel.
  */
 export type Acao =
   | { tipo: "encaminhar"; motivo: string }
@@ -29,5 +28,5 @@ export function registrar(lead: Lead, campo: string, valor: unknown) {
   return true;
 }
 
-/** Pedido explícito de falar com gente (vale para o roteiro e como rede de segurança). */
+/** Pedido explícito de falar com gente (o bot para e avisa). */
 export const PEDE_HUMANO = /\b(falar|conversar)\s+com\s+(uma?\s+)?(pessoa|humano|atendente|algu[eé]m|o\s+kawan|voc[eê]s?)\b|\b(atendente|humano)\b.*\?|\bquero\s+(um|o)\s+(humano|atendente)\b/i;

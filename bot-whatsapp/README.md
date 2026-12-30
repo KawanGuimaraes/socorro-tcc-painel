@@ -1,7 +1,7 @@
 # Socorro TCC · atendimento inicial no WhatsApp
 
-Quando alguém clica em "Falar no WhatsApp" na página do Socorro TCC, o Claude faz a triagem:
-cumprimenta, pergunta o que falta para a auditoria, guarda os arquivos que a pessoa manda e, no fim,
+Quando alguém clica em "Falar no WhatsApp" na página do Socorro TCC, o bot faz a triagem com um roteiro
+de perguntas, sem IA: cumprimenta, pergunta o que falta para a auditoria, guarda os arquivos que a pessoa manda e, no fim,
 manda para o seu WhatsApp pessoal um resumo organizado. Daí em diante a conversa é sua.
 
 ## O que ele coleta
@@ -13,7 +13,7 @@ preocupação · arquivo do trabalho (PDF/Word) · e-mail (opcional).
 ## Como funciona
 
 ```
-Cliente no WhatsApp ──► número do bot (QR code) ──► este serviço ──► Claude (triagem com ferramentas)
+Cliente no WhatsApp ──► número do bot (QR code) ──► este serviço ──► roteiro de perguntas
                                                          │
                                                          ├─► responde o cliente
                                                          ├─► guarda ficha e arquivos em dados/
@@ -21,10 +21,12 @@ Cliente no WhatsApp ──► número do bot (QR code) ──► este serviço �
 ```
 
 - **Junta mensagens seguidas**: espera alguns segundos (ESPERA_SEGUNDOS) depois da última mensagem antes de responder.
-- **Ficha estruturada**: o Claude grava cada informação com uma ferramenta (`registrar_dados`), então o resumo não depende de ele "lembrar".
-- **Passa para você** (`encaminhar_para_kawan`) quando a pessoa pede uma pessoa, se irrita ou traz algo fora do escopo.
-- **Encerra a triagem** (`concluir_triagem`) quando tem o essencial. Depois disso o bot não responde mais aquele contato; só guarda arquivos novos e te avisa.
-- **Regras do serviço no prompt** (`src/prompt.ts`): não escreve o trabalho, não dá preço nem promete nota, não avalia o trabalho na conversa.
+- **Perguntas fixas**, uma por vez (`src/roteiro.ts`); cada resposta vai para um campo da ficha.
+- **Passa para você** quando a pessoa pede uma pessoa ou pede para não receber mais mensagens.
+- **Ignora respostas automáticas** ("agradecemos sua mensagem…"), para dois robôs não ficarem conversando.
+- **Guarda os áudios** em `.ogg` para você ouvir no painel e pede que a pessoa escreva.
+- **Encerra a triagem** quando tem o essencial. Depois disso o bot não responde mais aquele contato; só guarda arquivos novos e te avisa.
+- **Respeita as travas do painel**: fora do horário, em pausa ou no limite, guarda a mensagem e responde quando liberar (até 24 h; depois disso a conversa vai para você).
 
 ### Comandos (do seu WhatsApp pessoal para o número do bot)
 
@@ -37,7 +39,7 @@ O padrão é o **mesmo método do Garimpo: Baileys, conectado por QR code** (`CA
 "aparelho conectado" do número do Socorro TCC, como o WhatsApp Web.
 
 - **Risco:** é uma conexão não oficial. O WhatsApp pode banir o número, principalmente se muita gente
-  denunciar ou se o número mandar mensagens para quem não chamou. Este bot só **responde** quem chamou,
+  denunciar ou se o número mandar mensagens para quem não chamou. O bot só **responde** quem chamou,
   espera a pessoa terminar de digitar e mostra "digitando…", o que reduz o risco, mas não zera.
   Use um número só para o Socorro TCC, nunca o seu pessoal.
 - **Precisa de uma máquina ligada** (seu computador ou uma VPS). Se ela desligar, o bot para; a sessão
@@ -69,7 +71,7 @@ Precisa de Node 22+.
 ```bash
 npm install
 cp .env.example .env   # preencha
-npm run simular        # conversa de teste no terminal, sem WhatsApp (usa o Claude de verdade)
+npm run simular        # conversa de teste no terminal, sem WhatsApp
 npm start              # conecta: na primeira vez, mostra um QR code no terminal
 ```
 
@@ -78,8 +80,7 @@ e leia o QR que aparece no terminal. Depois disso ele reconecta sozinho.
 
 Para deixar sempre ligado numa VPS: `npx pm2 start "npm start" --name socorro-tcc`.
 
-Credencial do Claude: `ant auth login` na sua máquina, ou `ANTHROPIC_API_KEY` no `.env` (obrigatório no servidor).
-Modelo padrão: `claude-opus-5-5` com esforço baixo (respostas rápidas de WhatsApp). Troque em `CLAUDE_MODELO`.
+As travas de envio (horário, limites, pausa) ficam no painel; rodando o bot sozinho elas não existem.
 
 ### Se for migrar para a API oficial da Meta
 
@@ -102,8 +103,8 @@ forma, todo resumo também fica salvo em `dados/resumos/`.
 ```
 src/index.ts         ponto de partida (conecta o canal; webhook se for Meta)
 src/atendimento.ts   fila por contato, arquivos, resumo para você, comandos
-src/triagem.ts       conversa com o Claude e as três ferramentas
-src/prompt.ts        regras do atendente (edite aqui o tom e o que perguntar)
+src/roteiro.ts       perguntas da triagem (edite aqui o tom e o que perguntar)
+src/regras.ts        resposta automática, pedido para parar e nono dígito
 src/canal/meta.ts    WhatsApp Cloud API (opcional)
 src/canal/baileys.ts WhatsApp por QR code (padrão, adaptado do Garimpo)
 src/simular.ts       simulação no terminal

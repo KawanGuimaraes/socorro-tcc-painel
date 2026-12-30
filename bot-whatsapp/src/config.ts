@@ -6,7 +6,6 @@ export const config = {
   canal: (process.env.CANAL || "baileys") as "meta" | "baileys",
   porta: num(process.env.PORTA, 3000),
   esperaMs: num(process.env.ESPERA_SEGUNDOS, 8) * 1000,
-  modelo: process.env.CLAUDE_MODELO || "claude-opus-5-5",
   dono: (process.env.DONO_WHATSAPP || "").replace(/\D/g, ""),
   meta: {
     token: process.env.META_TOKEN || "",

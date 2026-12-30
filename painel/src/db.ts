@@ -271,6 +271,20 @@ const MIGRACOES: string[] = [
   DROP TABLE IF EXISTS uso_ia;
   DROP TABLE IF EXISTS regras_ia;
   `,
+  // 7: trechos do auxiliar de escrita esperando a revisão do Claude Code
+  `
+  CREATE TABLE revisoes_texto (
+    id INTEGER PRIMARY KEY,
+    pedido_id INTEGER REFERENCES pedidos(id) ON DELETE CASCADE,
+    modo TEXT NOT NULL,
+    texto TEXT NOT NULL,
+    instrucao TEXT,
+    status TEXT NOT NULL DEFAULT 'pendente',
+    resultado_json TEXT,
+    criado_em TEXT NOT NULL,
+    concluido_em TEXT
+  );
+  `,
 ];
 
 fs.mkdirSync(PASTA_DADOS, { recursive: true });

@@ -21,8 +21,6 @@ const { servidor } = await import("../src/servidor.js");
 const { um } = await import("../src/db.js");
 const V1 = await import("../src/api-v1.js");
 const T = await import("../src/trabalho.js");
-const IA = await import("../src/ia.js");
-const C = await import("../src/cripto.js");
 
 const etapa = (id: number) => um<{ etapa: string }>("SELECT etapa FROM pedidos WHERE id = ?", id)!.etapa;
 
@@ -131,17 +129,7 @@ describe("servidor", () => {
   });
 });
 
-describe("IA e chaves", () => {
-  it("guarda a chave de API cifrada e mostra só o final", () => {
-    IA.salvarProvedor("google", { chave: "AIzaTesteSecreto1234", modelo: "gemini-3.5-flash-lite" });
-    const bruto = um<{ valor: string }>("SELECT valor FROM config WHERE chave = 'ia'")!.valor;
-    assert.doesNotMatch(bruto, /AIzaTesteSecreto1234/);
-    assert.match(JSON.stringify(IA.resumoIa()), /1234/);
-    assert.doesNotMatch(JSON.stringify(IA.resumoIa()), /AIzaTeste/);
-    IA.salvarProvedor("google", { chave: "", modelo: "gemini-3.5-flash-lite" }); // vazio mantém a chave
-    assert.equal(C.decifrar(JSON.parse(um<{ valor: string }>("SELECT valor FROM config WHERE chave = 'ia'")!.valor).provedores.google.chave), "AIzaTesteSecreto1234");
-    assert.throws(() => IA.ativarProvedor("openai"), /salve a chave/);
-  });
+describe("chaves", () => {
   it("chave do Claude Code: só o hash no banco, revogar corta o acesso", () => {
     const { id, chave } = V1.novaChave("teste");
     assert.equal(fs.readFileSync(V1.ARQUIVO_CHAVE, "utf8").trim(), chave);
@@ -191,4 +179,4 @@ describe("API do Claude Code (/api/v1)", () => {
   });
 });
 
-after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+after(() => { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* no Windows o banco ainda está aberto */ } });

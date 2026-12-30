@@ -1,6 +1,6 @@
 /**
  * Conversa de teste no terminal, sem WhatsApp: você faz o papel do cliente.
- * Com ANTHROPIC_API_KEY (ou TRIAGEM=claude), usa o Claude de verdade; sem chave, o roteiro sem IA. Grava em dados-simulacao/.
+ * Usa o roteiro de perguntas fixas, sem IA. Grava em dados-simulacao/.
  *   npm run simular
  */
 import readline from "node:readline/promises";

@@ -19,9 +19,8 @@ computador. Faça comigo, um passo por vez, me mostrando o que vai fazer antes:
 7. Rode `npm run painel` num terminal separado e me peça para abrir http://localhost:4500.
 8. Na aba WhatsApp, me guie para ler o QR com o celular do número do Socorro TCC
    (Aparelhos conectados → Conectar um aparelho).
-9. Em Conexões: me explique as opções de triagem (roteiro sem IA, IA, desligado). Se eu quiser testar com
-   IA, me guie para pegar uma chave grátis no Google AI Studio (Gemini), colar, salvar, testar e usar.
-   Lembre que no plano grátis o Google usa os dados; para clientes reais, faturamento ou outra IA.
+9. Em Conexões: me explique as opções de triagem (roteiro sem IA ou desligado). O painel não usa outra IA:
+   o resto é feito por você, Claude Code, comigo junto. Na aba WhatsApp, confira comigo as travas de envio.
 10. Ainda em Conexões, me peça para clicar em "Criar chave para o Claude Code". Depois reinicie esta
     sessão do Claude Code (para carregar o `.mcp.json`), aprove o servidor `painel-socorro-tcc` e chame
     `resumo_do_dia` para provar que a ligação funciona.

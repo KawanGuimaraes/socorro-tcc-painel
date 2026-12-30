@@ -23,8 +23,11 @@ Um painel que roda no seu computador (http://localhost:4500) para tocar o Socorr
   que roda no seu computador (`detector-ia/`, Python), marca os trechos parecidos com texto de IA. Não guarda
   nada e não entra no fluxo dos pedidos. É só alerta: no teste em português, o limiar de alerta errou em 1% dos
   textos humanos e pegou cerca de metade dos textos de IA.
-- **Conexões**: quem faz a triagem no WhatsApp (roteiro sem IA, IA ou desligado), a chave da IA
-  (Gemini, Claude, OpenAI, OpenRouter ou Ollama, guardada cifrada no banco) e a chave do Claude Code.
+- **Travas do WhatsApp**: horário de envio, pausa geral, limites por dia e por contato e 20 a 45 minutos entre
+  as primeiras mensagens para quem nunca escreveu. Valem para o bot e para o Claude Code; o que você escreve
+  sai na hora. Rascunhos do Claude Code esperam sua aprovação na mesma aba.
+- **Conexões**: quem faz a triagem no WhatsApp (roteiro sem IA ou desligado) e a chave do Claude Code. O painel
+  não usa outras IAs: revisão de texto e sugestão de resposta são feitas pelo Claude Code, com você junto.
 - **Redes e métricas**: seguidores e números dos últimos posts de cada rede, e um campo para anotar o
   resultado de cada post à mão (útil para o teste A/B dos Reels).
 
@@ -46,8 +49,7 @@ Para parar: `Ctrl+C` no terminal. A agenda de posts e o bot só funcionam com o 
 Configuração:
 
 - `bot-whatsapp/.env`: `DONO_WHATSAPP` (seu WhatsApp pessoal, que recebe resumos e lembretes). O painel
-  lê esse arquivo. A chave da IA **não** vai no `.env`: cole em **Conexões** no painel (fica cifrada no
-  banco). Sem chave nenhuma, a triagem usa o roteiro de perguntas, que é grátis.
+  lê esse arquivo. Não precisa de chave de IA.
 - `painel/.env` (copie de `.env.example`): porta e as chaves do TikTok e do YouTube, se for usar.
 
 Primeira conexão do WhatsApp: abra a aba **WhatsApp** no painel e leia o QR com o celular do número do
@@ -126,17 +128,17 @@ pasta do repositório e peça, por exemplo: "veja as conversas sem resposta e me
 
 Uso **acompanhado**: você pede, ele faz, você confere. Respostas sugeridas viram rascunho que você
 aprova na ficha do cliente. Deixar a assinatura do Claude respondendo clientes sozinha 24 h não é
-permitido pelos termos da Anthropic; para atendimento automático existe o bot, com a IA de Conexões.
+permitido pelos termos da Anthropic; com ele fechado, quem responde é o roteiro de
+perguntas do bot.
 
 ## Segurança e LGPD
 
 - O painel só escuta em `127.0.0.1`: outro computador da rede não abre. Mudanças exigem um cabeçalho
   próprio (bloqueia sites maliciosos tentando mexer no painel pelo seu navegador) e só os endereços
   `localhost`/`127.0.0.1` são aceitos.
-- Segredos só em `.env` (fora do git) e no banco local; chaves de IA e tokens das redes ficam cifrados
+- Segredos só em `.env` (fora do git) e no banco local; tokens das redes ficam cifrados
   (AES-256-GCM) e a chave do Claude Code fica só como hash.
-- No plano grátis do Gemini, o Google usa o que você manda para melhorar os produtos dele. Para conversas
-  de clientes reais, ative o faturamento ou use outra IA.
+- O que o Claude Code lê pelo conector (conversas, textos) vai para a Anthropic, conforme a sua conta do Claude.
 - "Apagar dados (LGPD)" na ficha do cliente remove cliente, pedidos, pagamentos, histórico e mensagens
   do painel. A ficha e os arquivos do bot ficam em `bot-whatsapp/dados` e precisam ser apagados à mão.
 
@@ -147,7 +149,7 @@ src/servidor.ts       servidor HTTP, rotas da API e proteções
 src/db.ts             banco SQLite (node:sqlite) e migrações
 src/negocio.ts        regras: clientes, pedidos, pagamentos, entregas, revisões, reclamações
 src/whatsapp.ts       liga o bot de ../bot-whatsapp e transforma conversas em clientes e pedidos
-src/ia.ts             provedores de IA, chave cifrada, modo da triagem
+src/travas.ts         travas de envio do WhatsApp e modo da triagem
 src/api-v1.ts         API do Claude Code (/api/v1) e rascunhos de resposta
 src/mcp.ts            conector MCP que o Claude Code usa (npm run mcp)
 src/trabalho.ts       área de trabalho: pastas, modelos, checklist e parecer
@@ -157,12 +159,13 @@ src/fontes/           checagem e pesquisa de fontes: bases.ts (Crossref, OpenAle
 src/baixar-modelos.ts baixa os PDFs da biblioteca de modelos (npm run baixar-modelos)
 src/redes/            instagram.ts, tiktok.ts, youtube.ts e agenda.ts (posts, publicação, métricas)
 public/               a interface (HTML, CSS e JavaScript puro, sem build)
-test/fluxo.test.ts    testes (npm run testar): pedidos, WhatsApp, IA, chaves, área de trabalho, /api/v1
+test/fluxo.test.ts    testes (npm run testar): pedidos, WhatsApp, chaves, área de trabalho, /api/v1
+test/whatsapp.test.ts conversas simuladas com canal falso: roteiro, travas, áudio, envio
 test/fontes.test.ts   checagem e pesquisa de fontes com as bases simuladas (sem internet)
 test/medidor-ia.test.ts medidor de IA com um detector simulado (sem internet e sem Python)
 ../detector-ia/       detector.py (Binoculars com Qwen2.5-1.5B) e requirements.txt; o painel abre sozinho
 ```
 
 O que **não** foi testado de verdade (precisa das suas contas): a leitura do QR com o WhatsApp, a
-publicação e as métricas em cada rede uma chamada real a cada IA e as consultas reais ao Crossref, OpenAlex e Open Library (os testes usam respostas simuladas). O resto (fluxo de pedidos,
+publicação e as métricas em cada rede e as consultas reais ao Crossref, OpenAlex e Open Library (os testes usam respostas simuladas). O resto (fluxo de pedidos,
 importação das fichas do bot, agenda virando lembrete, área de trabalho, conector MCP, telas) foi testado.

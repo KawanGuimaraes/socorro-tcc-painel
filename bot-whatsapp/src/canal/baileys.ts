@@ -10,6 +10,7 @@ import fs from "node:fs/promises";
 
 import { emitir } from "../armazenamento.js";
 import { eventos } from "../eventos.js";
+import { variantes } from "../regras.js";
 import type { Canal, Recebida } from "./tipos.js";
 
 const SESSAO_DIR = path.resolve(process.env.PASTA_SESSAO || ".sessao");
@@ -90,11 +91,13 @@ export async function iniciarBaileys(aoReceber: (m: Recebida, deMim: boolean) =>
     const msg = c.ephemeralMessage?.message ?? c.viewOnceMessage?.message ?? c.viewOnceMessageV2?.message ?? c;
     const doc = msg.documentMessage ?? msg.documentWithCaptionMessage?.message?.documentMessage;
     const img = msg.imageMessage;
-    const texto = msg.conversation ?? msg.extendedTextMessage?.text ?? doc?.caption ?? img?.caption ?? (msg.audioMessage ? "[áudio]" : doc || img ? "" : null);
+    const voz = msg.audioMessage;
+    const texto = msg.conversation ?? msg.extendedTextMessage?.text ?? doc?.caption ?? img?.caption ?? (voz || doc || img ? "" : null);
     if (texto === null || texto === undefined) return;
     const telefone = await telefoneDo(s, m);
     if (!telefone) return;
     const ts = Number(m.messageTimestamp ?? 0);
+    const baixar = async () => (await B.downloadMediaMessage(m, "buffer", {}, { logger: logger as never, reuploadRequest: s.updateMediaMessage })) as Buffer;
     aoReceber({
       id: m.key.id,
       telefone,
@@ -105,9 +108,10 @@ export async function iniciarBaileys(aoReceber: (m: Recebida, deMim: boolean) =>
         ? {
             nome: doc?.fileName ?? "imagem.jpg",
             mime: doc?.mimetype ?? img?.mimetype ?? "application/octet-stream",
-            baixar: async () => (await B.downloadMediaMessage(m, "buffer", {}, { logger: logger as never, reuploadRequest: s.updateMediaMessage })) as Buffer,
+            baixar,
           }
         : null,
+      audio: voz ? { nome: `audio-${m.key.id}.ogg`, mime: voz.mimetype ?? "audio/ogg", baixar } : null,
     }, Boolean(m.key.fromMe));
   }
 
@@ -125,6 +129,16 @@ export async function iniciarBaileys(aoReceber: (m: Recebida, deMim: boolean) =>
       await fs.rm(SESSAO_DIR, { recursive: true, force: true });
       tentativas = 0;
       await conectar();
+    },
+    async verificar(telefone) {
+      if (!sock) throw new Error("WhatsApp (Baileys) desconectado");
+      for (const numero of variantes(telefone)) {
+        const [achado] = (await sock.onWhatsApp(`${numero}@s.whatsapp.net`)) ?? [];
+        if (!achado?.exists) continue;
+        // O jid devolvido é o número de verdade, que pode não ter o nono dígito.
+        return achado.jid.endsWith("@s.whatsapp.net") ? digitos(achado.jid.split("@")[0]!.split(":")[0]!) : numero;
+      }
+      return null;
     },
     async enviar(telefone, texto) {
       if (!sock) throw new Error("WhatsApp (Baileys) desconectado");

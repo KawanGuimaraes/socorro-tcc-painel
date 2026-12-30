@@ -13,14 +13,13 @@ export function telaEscrita(params, { html, cru, api, get, aviso }) {
   return (async () => {
     const est = await get("/api/escrita");
     const salvo = JSON.parse(sessionStorage.getItem(CHAVE) || "{}");
-    const ia = est.ia;
     return {
       html: html`
         <div class="topo"><div><h1>✍️ Auxiliar de escrita</h1>
           <p class="mudo pequeno">Cole um trecho, escolha até onde a revisão pode ir e aceite ou descarte cada mudança. Nada muda sem você aceitar.</p></div>
           <div class="acoes">${pedido ? html`<a class="botao" href="#/trabalho/${pedido}">Voltar à área de trabalho</a>` : ""}</div></div>
         <div class="nota info" style="margin-bottom:14px">O texto é do aluno: a revisão não acrescenta ideia, dado, citação nem referência, e citação direta fica como está.
-          ${ia ? html`IA em uso: <b>${ia.nome}</b> (${ia.modelo}).` : html`<b>Nenhuma IA ligada</b>: a checagem rápida funciona assim mesmo; para os outros modos, ligue uma em <a href="#/conexoes">Conexões</a>.`}</div>
+          A checagem rápida roda aqui no painel; os outros modos são feitos pelo Claude Code, com ele aberto.</div>
         <div class="grade g2 escrita" style="align-items:start">
           <div class="cartao">
             <h2>Texto <span class="mini mudo" id="contagem"></span></h2>
@@ -32,8 +31,8 @@ export function telaEscrita(params, { html, cru, api, get, aviso }) {
               </div>
               <p class="mini mudo" id="dica-modo"></p>
               <div class="linha">
-                <button type="button" data-acao="checar">⚡ Checagem rápida (sem IA)</button>
-                <button class="primario" ${ia ? "" : cru("disabled")}>✨ Revisar com IA</button>
+                <button type="button" data-acao="checar">⚡ Checagem rápida</button>
+                <button class="primario">✨ Pedir ao Claude Code</button>
                 <button type="button" class="discreto" data-acao="limpar">Limpar</button>
               </div>
             </form>
@@ -46,7 +45,7 @@ export function telaEscrita(params, { html, cru, api, get, aviso }) {
         const res = el.querySelector("#resultado");
         let base = "";       // texto exatamente como foi revisado
         let sugs = [];       // { inicio, fim, original, sugestao, motivo, tipo, estado }
-        let info = null;     // { ia, observacoes, descartadas, origem }
+        let info = null;     // { observacoes, descartadas, origem }
 
         const guardar = () => sessionStorage.setItem(CHAVE, JSON.stringify({ texto: caixa.value, modo: modoSel.value }));
         const contar = () => {
@@ -70,8 +69,8 @@ export function telaEscrita(params, { html, cru, api, get, aviso }) {
         function desenharResultado() {
           if (!sugs.length) {
             res.innerHTML = html`<h2>Correções</h2>${info?.observacoes ? html`<p class="mini">${info.observacoes}</p>` : ""}
-              <p class="vazio">Nada para corrigir${info?.origem === "regra" ? " na checagem rápida. Experimente revisar com IA" : ""}.</p>
-              ${info?.descartadas ? html`<p class="mini mudo">${info.descartadas} sugestão(ões) da IA citavam trechos que não estão no texto e foram descartadas.</p>` : ""}`.s;
+              <p class="vazio">Nada para corrigir${info?.origem === "regra" ? " na checagem rápida. Experimente pedir ao Claude Code" : ""}.</p>
+              ${info?.descartadas ? html`<p class="mini mudo">${info.descartadas} sugestão(ões) citavam trechos que não estão no texto e foram descartadas.</p>` : ""}`.s;
             return;
           }
           const pend = sugs.filter((x) => x.estado === "pendente").length;
@@ -88,9 +87,9 @@ export function telaEscrita(params, { html, cru, api, get, aviso }) {
           });
           partes.push(html`${base.slice(p)}`);
           res.innerHTML = html`
-            <h2>Correções <span class="mini mudo">${sugs.length} · ${aceitas} aceita(s) · ${pend} pendente(s)${info?.ia ? ` · ${info.ia}` : ""}</span></h2>
+            <h2>Correções <span class="mini mudo">${sugs.length} · ${aceitas} aceita(s) · ${pend} pendente(s)</span></h2>
             ${info?.observacoes ? html`<p class="mini">${info.observacoes}</p>` : ""}
-            ${info?.descartadas ? html`<p class="mini mudo">${info.descartadas} sugestão(ões) da IA citavam trechos que não estão no texto e foram descartadas.</p>` : ""}
+            ${info?.descartadas ? html`<p class="mini mudo">${info.descartadas} sugestão(ões) citavam trechos que não estão no texto e foram descartadas.</p>` : ""}
             <div class="linha" style="margin-bottom:8px">
               <button class="mini" data-acao="todas-aceitar">✓ Aceitar todas</button>
               <button class="mini" data-acao="todas-descartar">✗ Descartar todas</button>
@@ -116,10 +115,10 @@ export function telaEscrita(params, { html, cru, api, get, aviso }) {
           });
         }
 
-        function mostrar(r, origem) {
-          base = caixa.value.replace(/\r\n?/g, "\n");
+        function mostrar(r, origem, texto = caixa.value) {
+          base = texto.replace(/\r\n?/g, "\n");
           sugs = r.sugestoes.map((x) => ({ ...x, estado: "pendente" }));
-          info = { ia: r.ia, observacoes: r.observacoes, descartadas: r.descartadas, origem };
+          info = { observacoes: r.observacoes, descartadas: r.descartadas, origem };
           desenharResultado();
           if (window.innerWidth < 900) res.scrollIntoView({ behavior: "smooth" });
         }
@@ -132,12 +131,39 @@ export function telaEscrita(params, { html, cru, api, get, aviso }) {
           e.preventDefault();
           const b = e.target.querySelector("button.primario");
           const d = new FormData(e.target);
-          b.disabled = true; const rot = b.textContent; b.textContent = "Revisando…";
-          res.innerHTML = html`<h2>Correções</h2><p class="mudo">A IA está lendo o texto…</p>`.s;
-          try { mostrar(await api("POST", "/api/escrita/revisar", { texto: d.get("texto"), modo: d.get("modo"), instrucao: d.get("instrucao") }), "ia"); }
-          catch (err) { aviso(err.message, true); res.innerHTML = html`<h2>Correções</h2><p class="vazio">${err.message}</p>`.s; }
-          finally { b.disabled = false; b.textContent = rot; }
+          b.disabled = true;
+          try {
+            if (revisao()) await api("DELETE", `/api/escrita/revisoes/${revisao()}`);
+            const r = await api("POST", "/api/escrita/revisoes", { texto: d.get("texto"), modo: d.get("modo"), instrucao: d.get("instrucao"), pedido });
+            sessionStorage.setItem(REVISAO, r.id);
+            await verRevisao();
+          } catch (err) { aviso(err.message, true); }
+          finally { b.disabled = false; }
         });
+
+        // O pedido fica guardado no painel; a tela pega o resultado quando o Claude Code devolver.
+        const REVISAO = "escrita-revisao";
+        const revisao = () => Number(sessionStorage.getItem(REVISAO)) || null;
+        async function verRevisao() {
+          const n = revisao();
+          if (!n) return;
+          let r;
+          try { r = await get(`/api/escrita/revisoes/${n}`); } catch { sessionStorage.removeItem(REVISAO); return; }
+          if (r.resultado) { mostrar(r.resultado, "claude", r.texto); return; }
+          const frase = `revise o texto ${n} do auxiliar de escrita`;
+          base = ""; sugs = []; info = null;
+          res.innerHTML = html`<h2>Correções <span class="etq info">esperando o Claude Code</span></h2>
+            <p>Abra o Claude Code na pasta do projeto e peça:</p>
+            <div class="nota"><code>${frase}</code></div>
+            <div class="linha" style="margin-top:8px"><button class="mini" data-acao="copiar-frase" data-frase="${frase}">📋 Copiar</button><button class="discreto mini" data-acao="cancelar-revisao">Cancelar pedido</button></div>
+            <p class="mini mudo">As correções aparecem aqui sozinhas quando ele terminar.</p>`.s;
+        }
+        const chegou = (e) => {
+          if (!el.isConnected || !caixa.isConnected) { window.removeEventListener("revisao-pronta", chegou); return; }
+          if (e.detail.id === revisao()) { aviso("✍️ O Claude Code terminou a revisão"); void verRevisao(); }
+        };
+        window.addEventListener("revisao-pronta", chegou);
+        void verRevisao();
 
         const marcar = (i, estado) => { if (!mudou() && sugs[i]) { sugs[i].estado = estado; desenharResultado(); } };
         el.addEventListener("click", async (e) => {
@@ -151,13 +177,15 @@ export function telaEscrita(params, { html, cru, api, get, aviso }) {
           if (!b || !el.contains(b)) return;
           const acao = b.dataset.acao;
           try {
-            if (acao === "checar") { mostrar(await api("POST", "/api/escrita/checar", { texto: caixa.value }), "regra"); }
-            else if (acao === "limpar") { caixa.value = ""; base = ""; sugs = []; info = null; guardar(); contar(); res.innerHTML = html`<h2>Correções</h2><p class="vazio">As sugestões aparecem aqui, marcadas no texto.</p>`.s; }
+            if (acao === "checar") { sessionStorage.removeItem(REVISAO); mostrar(await api("POST", "/api/escrita/checar", { texto: caixa.value }), "regra"); }
+            else if (acao === "copiar-frase") { await navigator.clipboard.writeText(b.dataset.frase); aviso("Copiado"); }
+            else if (acao === "cancelar-revisao") { await api("DELETE", `/api/escrita/revisoes/${revisao()}`); sessionStorage.removeItem(REVISAO); res.innerHTML = html`<h2>Correções</h2><p class="vazio">Pedido cancelado.</p>`.s; }
+            else if (acao === "limpar") { sessionStorage.removeItem(REVISAO); caixa.value = ""; base = ""; sugs = []; info = null; guardar(); contar(); res.innerHTML = html`<h2>Correções</h2><p class="vazio">As sugestões aparecem aqui, marcadas no texto.</p>`.s; }
             else if (acao === "aceitar") marcar(Number(b.dataset.i), "aceita");
             else if (acao === "descartar") marcar(Number(b.dataset.i), "descartada");
             else if (acao === "todas-aceitar" || acao === "todas-descartar") { if (!mudou()) { sugs.forEach((x) => (x.estado = acao === "todas-aceitar" ? "aceita" : "descartada")); desenharResultado(); } }
             else if (acao === "copiar-final") { await navigator.clipboard.writeText(final()); aviso("Texto final copiado"); }
-            else if (acao === "para-editor") { caixa.value = final(); guardar(); contar(); base = ""; sugs = []; info = null; res.innerHTML = html`<h2>Correções</h2><p class="vazio">Texto final no editor. Revise de novo se quiser.</p>`.s; caixa.focus(); }
+            else if (acao === "para-editor") { sessionStorage.removeItem(REVISAO); caixa.value = final(); guardar(); contar(); base = ""; sugs = []; info = null; res.innerHTML = html`<h2>Correções</h2><p class="vazio">Texto final no editor. Revise de novo se quiser.</p>`.s; caixa.focus(); }
             else if (acao === "copiar-lista") {
               const linhas = sugs.filter((x) => x.estado !== "descartada").map((x, n) => `${n + 1}. "${x.original}" → "${x.sugestao}"${x.motivo && x.tipo !== "reescrita" ? ` (${x.motivo})` : ""}`);
               await navigator.clipboard.writeText(linhas.join("\n"));

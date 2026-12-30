@@ -59,7 +59,7 @@ async function main() {
       res.end();
     }
   });
-  server.listen(config.porta, () => console.log(`[socorro-tcc] atendimento no ar na porta ${config.porta} · canal ${config.canal} · triagem: ${motorAtual()}${motorAtual() === "claude" ? ` (${config.modelo})` : ""}`));
+  server.listen(config.porta, () => console.log(`[socorro-tcc] atendimento no ar na porta ${config.porta} · canal ${config.canal} · triagem: ${motorAtual()}`));
 }
 
 void main();

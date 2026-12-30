@@ -411,7 +411,7 @@ const TELAS = {
       const selo = dia && dia !== ultimoDia ? html`<div class="selo-dia">${dia}</div>` : "";
       ultimoDia = dia || ultimoDia;
       const nossa = m.quem !== "cliente";
-      return html`${selo}<div class="balao ${nossa ? "nossa" : "deles"}">${textoWhats(m.texto)}<div class="meta">${m.quem === "bot" ? "🤖 automática" : m.quem === "kawan" ? "você" : ""}${m.em ? ` ${hora(m.em)}` : ""}</div></div>`;
+      return html`${selo}<div class="balao ${nossa ? "nossa" : "deles"}">${textoWhats(m.texto)}<div class="meta">${m.quem === "bot" ? "🤖 automática" : m.quem === "kawan" ? "nós" : ""}${m.em ? ` ${hora(m.em)}` : ""}</div></div>`;
     });
     const atendePor = t?.estado === "triagem" ? "bot" : t?.estado === "humano" ? "você" : t?.estado === "concluida" ? "você (triagem concluída)" : null;
     return {
@@ -429,7 +429,9 @@ const TELAS = {
               ${c.telefone ? html`
                 <form class="form" id="enviar" style="margin-top:10px"><textarea name="texto" placeholder="${whats.conexao === "conectado" ? "Escreva para o cliente (o bot sai da conversa)" : "Conecte o WhatsApp na aba WhatsApp para enviar daqui"}" style="min-height:56px"></textarea>
                   <div class="linha entre"><button class="primario" ${whats.conexao === "conectado" ? "" : cru("disabled")}>Enviar pelo WhatsApp</button>
-                  <span class="linha">${t?.estado === "triagem" ? html`<button type="button" class="discreto" data-acao="assumir">Assumir conversa</button>` : t ? html`<button type="button" class="discreto" data-acao="devolver" data-confirmar="O bot volta a responder este contato e reabre a triagem. Continuar?">Devolver ao bot</button>` : ""}</span></div></form>` : ""}
+                  <span class="linha">${t?.estado === "triagem" ? html`<button type="button" class="discreto" data-acao="assumir">⏸ Pausar o bot nesta conversa</button>` : t ? html`<button type="button" class="discreto" data-acao="devolver" data-confirmar="O bot volta a responder este contato e reabre a triagem. Continuar?">▶ Devolver ao bot</button>` : ""}</span></div></form>` : ""}
+              ${t?.esperando ? html`<div class="nota mini" style="margin-top:8px">O bot ainda não respondeu: ${t.esperando}. Ele responde sozinho quando puder, ou você responde agora.</div>` : ""}
+              ${t?.audios?.length ? html`<hr><h3>Áudios recebidos</h3><div class="pilha">${t.audios.map((a) => html`<div><span class="mini mudo">${dataHora(a.em)}</span><audio controls preload="none" style="display:block;width:100%" src="/api/arquivo-cliente?caminho=${encodeURIComponent(a.caminho)}"></audio></div>`)}</div>` : ""}
               ${t?.arquivos?.length ? html`<hr><h3>Arquivos recebidos</h3><ul>${t.arquivos.map((a) => html`<li><a href="/api/arquivo-cliente?caminho=${encodeURIComponent(a.caminho)}">${a.nome}</a> <span class="mini mudo">${dataHora(a.em)}</span></li>`)}</ul>` : ""}
             </div>
           </div>
@@ -488,29 +490,50 @@ const TELAS = {
   // ================================================================ WHATSAPP
   async whatsapp() {
     const w = await get("/api/whatsapp");
+    const v = w.travas;
     return {
       html: html`
-        <div class="topo"><h1>WhatsApp</h1><div class="acoes">${w.ativo ? html`<button data-acao="novo-qr" data-confirmar="Desconectar o aparelho atual e gerar um QR novo?">Gerar novo QR</button>` : ""}</div></div>
+        <div class="topo"><h1>WhatsApp</h1><div class="acoes"><button class="${v.pausado ? "primario" : ""}" data-acao="pausar">${v.pausado ? "▶ Retomar envios" : "⏸ Pausar envios"}</button>${w.ativo ? html`<button data-acao="novo-qr" data-confirmar="Desconectar o aparelho atual e gerar um QR novo?">Gerar novo QR</button>` : ""}</div></div>
+        ${v.pausado ? html`<div class="nota" style="margin-bottom:14px"><b>Envios pausados.</b> O bot e o Claude Code não mandam nada. O que você escreve continua saindo.</div>` : ""}
         <div class="grade g2" style="align-items:start">
           <div class="cartao"><h2>Conexão <span class="etq ${w.conexao === "conectado" ? "ok" : w.conexao === "aguardando_qr" ? "info" : "alerta"}">${rotuloConexao(w)}</span></h2>
             ${w.erro ? html`<div class="nota">${w.erro}</div>` : ""}
             ${w.qrSvg ? html`<div class="linha" style="align-items:flex-start;gap:18px"><div class="qr">${cru(w.qrSvg)}</div>
               <ol class="passos"><li>Abra o WhatsApp do <b>número do Socorro TCC</b> (não o seu pessoal).</li><li>Toque em ⋮ ou Configurações → <b>Aparelhos conectados</b>.</li><li><b>Conectar um aparelho</b> e aponte para este QR.</li><li>O QR muda a cada ~20 s; esta tela atualiza sozinha.</li></ol></div>` : ""}
-            ${w.conexao === "conectado" ? html`<p>Conectado${w.detalhe ? html` como <code>${w.detalhe.split(":")[0].split("@")[0]}</code>` : ""}. O bot está fazendo a triagem de quem chamar.</p>` : ""}
+            ${w.conexao === "conectado" ? html`<p>Conectado${w.detalhe ? html` como <code>${w.detalhe.split(":")[0].split("@")[0]}</code>` : ""}. ${w.motor === "desligado" ? "As mensagens são guardadas e você responde." : "O bot faz a triagem de quem chamar."}</p>` : ""}
             ${w.detalhe && w.conexao !== "conectado" ? html`<p class="mudo pequeno">${w.detalhe}</p>` : ""}
             <hr>
             <ul class="pequeno" style="margin:0;padding-left:18px;display:grid;gap:4px">
-              <li>🤖 Triagem: <b>${{ roteiro: "roteiro de perguntas (sem IA)", ia: "IA de Conexões", desligado: "desligada (você responde)" }[w.motor] ?? w.motor}</b> · <a href="#/conexoes">trocar em Conexões</a></li>
+              <li>🤖 Triagem: <b>${{ roteiro: "roteiro de perguntas (sem IA)", desligado: "desligada (você responde)" }[w.motor] ?? w.motor}</b> · <a href="#/conexoes">trocar em Conexões</a></li>
               <li>${w.dono ? "✅" : "⚠️"} Seu WhatsApp pessoal ${w.dono ? "configurado (recebe resumos e lembretes)" : html`faltando: <code>DONO_WHATSAPP</code> em <code>bot-whatsapp/.env</code>`}</li>
             </ul>
-            <div class="nota" style="margin-top:12px">Conexão por QR code não é oficial: use um número só do Socorro TCC. O bot só responde quem chamou e mostra "digitando…", o que reduz o risco de bloqueio, mas não zera.</div>
+            <div class="nota" style="margin-top:12px">Conexão por QR code não é oficial: use um número só do Socorro TCC. As travas e o "digitando…" reduzem o risco de bloqueio, mas não zeram.</div>
           </div>
+          <div class="pilha">
+          <div class="cartao"><h2>Esperando você ${w.rascunhos.length ? html`<span class="etq info">${w.rascunhos.length}</span>` : ""}</h2>
+            ${w.rascunhos.length ? html`<div class="pilha">${w.rascunhos.map((r) => html`<form class="nota info form rascunho" data-id="${r.id}"><div class="mini"><b>${r.cliente_nome || telefone(r.telefone)}</b> · rascunho de ${r.autor} · ${dataHora(r.criado_em)}</div><textarea name="texto">${r.texto}</textarea>
+              <div class="linha"><button class="primario mini" ${w.conexao === "conectado" ? "" : cru("disabled")}>Aprovar e enviar</button><button type="button" class="discreto mini" data-acao="descartar" data-id="${r.id}">Descartar</button>${r.cliente_id ? html`<a class="mini" href="#/cliente/${r.cliente_id}">Ver conversa</a>` : ""}</div></form>`)}</div>`
+              : html`<p class="vazio">Nenhum rascunho. No Claude Code, peça: "veja as conversas sem resposta e me sugira respostas".</p>`}
+            ${w.esperando.length ? html`<p class="mini mudo" style="margin-top:8px">${w.esperando.length} conversa(s) esperando o bot poder responder: ${w.esperando.map((x) => x.nome || telefone(x.telefone)).join(", ")}.</p>` : ""}</div>
           <div class="cartao"><h2>Últimas conversas</h2>${w.conversas.length ? html`<table>${w.conversas.map((x) => html`<tr class="clicavel" data-ir="${x.cliente_id ? `#/cliente/${x.cliente_id}` : ""}"><td>${avatar(x.nome || x.telefone, 26)}</td><td><b>${x.nome || telefone(x.telefone)}</b><div class="mini mudo">${telefone(x.telefone)}</div></td><td class="num mudo">${x.total} msg</td><td class="mudo pequeno">${relativo(x.ultima)}</td></tr>`)}</table>` : html`<p class="vazio">Nenhuma mensagem ainda.</p>`}
             <p class="mini mudo" style="margin-top:8px">Comandos que continuam valendo no celular: <code>#assumir</code> e <code>#bot</code> dentro da conversa do cliente.</p></div>
+          </div>
+          <form class="cartao form" id="travas"><h2>Travas de envio <span class="etq ${v.bloqueio ? "alerta" : "ok"}">${v.bloqueio ?? "liberado agora"}</span></h2>
+            <p class="pequeno fraco" style="margin-top:-6px">Valem para o bot e para o que o Claude Code envia direto. O que você escreve sai na hora.</p>
+            <div class="lado"><label>Envia das <input type="time" name="inicio" value="${v.inicio}" required></label><label>até as <input type="time" name="fim" value="${v.fim}" required></label></div>
+            <div class="lado"><label>Mensagens por dia <input type="number" name="porDia" min="1" max="1000" value="${v.porDia}" required></label><label>Automáticas por contato, por dia <input type="number" name="porContato" min="1" max="200" value="${v.porContato}" required></label></div>
+            <h3>Primeira mensagem para quem nunca escreveu</h3>
+            <div class="lado"><label>Pausa mínima (min) <input type="number" name="intervaloMin" min="5" max="600" value="${v.intervaloMin}" required></label><label>Pausa máxima (min) <input type="number" name="intervaloMax" min="5" max="600" value="${v.intervaloMax}" required></label><label>Por dia <input type="number" name="primeirasPorDia" min="0" max="50" value="${v.primeirasPorDia}" required></label></div>
+            <div class="linha entre"><button class="primario mini">Salvar</button><span class="mini mudo">Hoje: ${v.enviadasHoje} enviadas, ${v.primeirasHoje} primeiras mensagens${v.bloqueioPrimeira ? ` · ${v.bloqueioPrimeira}` : ""}</span></div>
+          </form>
         </div>`,
       montar(el) {
         el.addEventListener("click", (e) => { const tr = e.target.closest("[data-ir]"); if (tr?.dataset.ir) location.hash = tr.dataset.ir; });
-        aoClicar(el, { "novo-qr": async () => { await api("POST", "/api/whatsapp/novo-qr"); aviso("Gerando QR novo…"); setTimeout(desenhar, 1500); } });
+        aoEnviar(el, "#travas", (x) => api("PUT", "/api/whatsapp/travas", x), () => { aviso("Travas salvas"); desenhar(); });
+        aoEnviar(el, ".rascunho", (x, f) => api("POST", `/api/rascunhos/${f.dataset.id}/enviar`, x), () => { aviso("Mensagem enviada"); desenhar(); });
+        aoClicar(el, { pausar: async () => { await api("PUT", "/api/whatsapp/travas", { pausado: !v.pausado }); aviso(v.pausado ? "Envios retomados" : "Envios pausados"); desenhar(); },
+          descartar: async (b) => { await api("DELETE", `/api/rascunhos/${b.dataset.id}`); desenhar(); },
+          "novo-qr": async () => { await api("POST", "/api/whatsapp/novo-qr"); aviso("Gerando QR novo…"); setTimeout(desenhar, 1500); } });
       },
     };
   },
@@ -711,31 +734,15 @@ const TELAS = {
     };
   },
 
-  // ================================================================ CONEXÕES (IA, atendente, Claude Code)
+  // ================================================================ CONEXÕES (triagem, fontes, medidor, Claude Code)
   async conexoes() {
     const c = await get("/api/conexoes");
-    const ia = c.ia;
-    const MODOS = [["roteiro", "Roteiro (sem IA)", "Perguntas fixas, uma por vez. Grátis, sem chave, nada sai do seu PC."], ["ia", "IA de Conexões", "A IA marcada como \"em uso\" conversa e preenche a ficha. Se ela falhar, o contato vem para você."], ["desligado", "Desligado", "O bot só guarda as mensagens; você responde pelo painel ou pelo celular."]];
+    const MODOS = [["roteiro", "Roteiro (sem IA)", "Perguntas fixas, uma por vez, dentro das travas. Funciona com o Claude Code fechado."], ["desligado", "Desligado", "O bot só guarda as mensagens; você responde, sozinho ou com rascunhos do Claude Code."]];
     return {
       html: html`
         <div class="topo"><h1>Conexões</h1></div>
         <div class="cartao"><h2>Quem faz a triagem no WhatsApp</h2>
-          <div class="grade g3">${MODOS.map(([v, n, d]) => html`<label class="cartao" style="cursor:pointer;${ia.atendente === v ? "border-color:var(--acao);background:var(--acao-suave)" : ""}"><span class="check"><input type="radio" name="modo" value="${v}" ${ia.atendente === v ? cru("checked") : ""}> <b>${n}</b></span><span class="mini mudo">${d}</span></label>`)}</div>
-        </div>
-        <div class="cartao" style="margin-top:14px"><h2>IA ${ia.ativo ? html`<span class="etq ok">em uso: ${ia.provedores.find((p) => p.id === ia.ativo)?.nome}</span>` : html`<span class="etq">nenhuma em uso</span>`}</h2>
-          <p class="pequeno fraco" style="margin-top:-6px">As chaves ficam cifradas no banco do painel; a tela só mostra o final delas. Para testar sem pagar, comece pelo Gemini.</p>
-          <div class="grade g2">${ia.provedores.map((p) => html`<form class="cartao form provedor" data-id="${p.id}" style="${ia.ativo === p.id ? "border-color:var(--ok)" : ""}">
-            <h3 class="linha entre">${p.nome} ${p.gratis ? html`<span class="etq ok">tem opção grátis</span>` : ""}</h3>
-            <p class="mini fraco" style="margin:0">${p.resumo}</p>
-            ${p.privacidade ? html`<div class="nota mini">${p.privacidade}</div>` : ""}
-            ${p.ondePegar ? html`<a class="mini" href="${p.ondePegar.link}" target="_blank" rel="noreferrer">Onde pegar: ${p.ondePegar.texto} ↗</a>` : ""}
-            ${p.campos.map((f) => html`<label>${f.rotulo}${f.opcional ? " (opcional)" : ""}
-              <input name="${f.id}" ${f.secreto ? cru('type="password" autocomplete="off"') : ""} placeholder="${f.secreto && p.valores?.chave ? `${p.valores.chave} (deixe vazio para manter)` : f.exemplo ?? ""}" value="${!f.secreto ? (p.valores?.[f.id] ?? f.exemplo ?? "") : ""}" ${f.sugestoes ? cru(`list="sug-${p.id}-${f.id}"`) : ""}>
-              ${f.sugestoes ? html`<datalist id="sug-${p.id}-${f.id}">${f.sugestoes.map((s) => html`<option value="${s}">`)}</datalist>` : ""}
-              ${f.dica ? html`<span class="mini mudo">${f.dica}</span>` : ""}</label>`)}
-            <div class="linha"><button class="primario mini">Salvar</button>
-              ${p.salvo ? html`<button type="button" class="mini" data-acao="testar" data-id="${p.id}">Testar</button>${ia.ativo !== p.id ? html`<button type="button" class="mini" data-acao="ativar" data-id="${p.id}">Usar esta</button>` : ""}<button type="button" class="discreto mini perigo" data-acao="remover" data-id="${p.id}" data-confirmar="Apagar a chave de ${p.nome}?">Apagar</button>` : ""}</div>
-          </form>`)}</div>
+          <div class="grade g2">${MODOS.map(([v, n, d]) => html`<label class="cartao" style="cursor:pointer;${c.atendente === v ? "border-color:var(--acao);background:var(--acao-suave)" : ""}"><span class="check"><input type="radio" name="modo" value="${v}" ${c.atendente === v ? cru("checked") : ""}> <b>${n}</b></span><span class="mini mudo">${d}</span></label>`)}</div>
         </div>
         <form class="cartao form" id="cfg-fontes" style="margin-top:14px"><h2>Bases de fontes (Crossref e OpenAlex)</h2>
           <p class="pequeno fraco" style="margin-top:-6px">Funcionam sem cadastro. Com um e-mail de contato, o Crossref e o OpenAlex põem as consultas numa fila mais rápida. O Google Acadêmico não tem API: ele abre no navegador pelos links da tela Fontes.</p>
@@ -751,21 +758,17 @@ const TELAS = {
         </form>
         <div class="cartao" style="margin-top:14px"><h2>Claude Code</h2>
           <p class="pequeno">O Claude Code conversa com o painel pelo conector MCP (já configurado no <code>.mcp.json</code> do repositório). Ele precisa de uma chave: crie abaixo e ela é salva em <code>${c.arquivoChave}</code>, onde o conector lê sozinho.</p>
-          <div class="nota mini">Use o Claude Code com você presente: peça "veja as conversas sem resposta e me sugira respostas" ou "faça a auditoria do pedido 12". Deixar a assinatura do Claude respondendo clientes sozinha 24 h não é permitido pelos termos da Anthropic; para isso existe o bot, com a IA acima.</div>
+          <div class="nota mini">Use o Claude Code com você presente: peça "veja as conversas sem resposta e me sugira respostas" ou "faça a auditoria do pedido 12". Deixar a assinatura do Claude respondendo clientes sozinha 24 h não é permitido pelos termos da Anthropic; com ele fechado, quem responde é o roteiro acima.</div>
           ${c.chaves.length ? html`<table style="margin-top:8px">${c.chaves.map((k) => html`<tr><td>${k.nome}</td><td><code>${k.prefixo}…</code></td><td class="mini mudo">${k.ativa ? `${k.chamadas} chamadas${k.ultimo_uso_em ? ` · último uso ${relativo(k.ultimo_uso_em)}` : ""}` : "revogada"}</td><td>${k.ativa ? html`<button class="discreto mini perigo" data-acao="revogar" data-id="${k.id}" data-confirmar="Revogar esta chave?">Revogar</button>` : ""}</td></tr>`)}</table>` : ""}
           <div style="margin-top:10px"><button class="primario" data-acao="nova-chave">Criar chave para o Claude Code</button></div>
           <div id="chave-nova"></div>
         </div>`,
       montar(el) {
         el.querySelectorAll('input[name="modo"]').forEach((r) => r.addEventListener("change", async () => { try { await api("PUT", "/api/conexoes/atendente", { modo: r.value }); aviso("Triagem atualizada"); } catch (e) { aviso(e.message, true); } desenhar(); }));
-        aoEnviar(el, ".provedor", (x, f) => api("PUT", `/api/conexoes/ia/${f.dataset.id}`, x), () => { aviso("Salvo"); desenhar(); });
         aoEnviar(el, "#cfg-fontes", (x) => api("PUT", "/api/conexoes/fontes", x), () => { aviso("Salvo"); desenhar(); });
         aoEnviar(el, "#cfg-detector", (x) => api("PUT", "/api/ia/detector", x), () => { aviso("Salvo"); desenhar(); });
         aoClicar(el, {
           "parar-detector": async () => { await api("POST", "/api/ia/detector/parar"); desenhar(); },
-          testar: async (b) => { aviso("Testando…"); const r = await api("POST", `/api/conexoes/ia/${b.dataset.id}/testar`); aviso(r.mensagem, !r.ok); },
-          ativar: async (b) => { await api("POST", `/api/conexoes/ia/${b.dataset.id}/ativar`); aviso("IA em uso trocada"); desenhar(); },
-          remover: async (b) => { await api("DELETE", `/api/conexoes/ia/${b.dataset.id}`); desenhar(); },
           revogar: async (b) => { await api("DELETE", `/api/conexoes/chaves/${b.dataset.id}`); desenhar(); },
           "nova-chave": async () => {
             const r = await api("POST", "/api/conexoes/chaves", { nome: "Claude Code" });
@@ -994,6 +997,8 @@ function ligarEventos() {
   });
   fonte.addEventListener("pedido", () => atualizarSeLivre(["inicio", "pedidos", "pedido"]));
   fonte.addEventListener("mensagem", () => atualizarSeLivre(["cliente", "whatsapp"]));
+  fonte.addEventListener("rascunho", () => { aviso("📝 O Claude Code deixou um rascunho para você aprovar"); atualizarSeLivre(["cliente", "whatsapp"]); });
+  fonte.addEventListener("revisao", (e) => window.dispatchEvent(new CustomEvent("revisao-pronta", { detail: JSON.parse(e.data) })));
   fonte.addEventListener("post", () => atualizarSeLivre(["agenda", "inicio"]));
 }
 

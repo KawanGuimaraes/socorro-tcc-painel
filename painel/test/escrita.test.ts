@@ -1,6 +1,6 @@
 /**
- * Auxiliar de escrita: regras locais, localização das sugestões da IA, diferença da reescrita e o
- * que vai para a IA. Sem internet: a IA é trocada por uma função falsa.
+ * Auxiliar de escrita: regras locais, localização das sugestões, diferença da reescrita e a
+ * fila de revisões que o Claude Code pega e devolve pelo conector.
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -40,7 +40,7 @@ describe("auxiliar de escrita", () => {
     assert.throws(() => E.checarLocal("   "), N.ErroValidacao);
   });
 
-  it("localiza as sugestões da IA e descarta trecho inventado", () => {
+  it("localiza as sugestões e descarta trecho inventado", () => {
     const t = "Os dado mostram que a pesquisa foi feita. Os dado foram tabulados.";
     const s = E.localizar(t, [
       { original: "Os dado", sugestao: "Os dados", motivo: "concordância", tipo: "concordância" },
@@ -59,22 +59,28 @@ describe("auxiliar de escrita", () => {
     assert.equal(E.aplicar(a, s), b);
   });
 
-  it("modo forma manda as regras da marca e devolve posições", async () => {
-    let sistema = "";
-    const falsa = async (p: { sistema: string }) => { sistema = p.sistema; return '```json\n{"correcoes":[{"original":"agente","sugestao":"a gente","motivo":"locução","tipo":"ortografia"}]}\n```'; };
-    const r = await E.revisarComIa({ texto: "Depois agente revisou.", modo: "forma" }, falsa as never);
-    assert.match(sistema, /Não acrescente ideia/);
-    assert.match(sistema, /Citação direta/);
-    assert.equal(r.sugestoes[0]!.inicio, 7);
-    assert.equal(E.aplicar("Depois agente revisou.", r.sugestoes), "Depois a gente revisou.");
+  it("modo forma: o pedido espera, leva as regras e volta com posições", () => {
+    const { id } = E.pedirRevisao({ texto: "Depois agente revisou.", modo: "forma" });
+    assert.equal(E.verRevisao(id).resultado, null);
+    assert.deepEqual(E.revisoesPendentes().map((r) => r.id), [id]);
+    const tarefa = E.tarefaRevisao(id);
+    assert.match(tarefa.regras, /Não acrescente ideia/);
+    assert.match(tarefa.regras, /Citação direta/);
+    const r = E.responderRevisao(id, { correcoes: [{ original: "agente", sugestao: "a gente", motivo: "locução", tipo: "ortografia" }, { original: "inventado", sugestao: "x" }] });
+    assert.deepEqual(r, { sugestoes: 1, descartadas: 1 });
+    const pronta = E.verRevisao(id);
+    assert.equal(pronta.resultado!.sugestoes[0]!.inicio, 7);
+    assert.equal(E.aplicar(pronta.texto, pronta.resultado!.sugestoes), "Depois a gente revisou.");
+    assert.equal(E.revisoesPendentes().length, 0);
+    assert.throws(() => E.responderRevisao(id, {}), N.ErroValidacao);
   });
 
-  it("reescrita vira sugestões aplicáveis e respeita o limite", async () => {
-    const falsa = async () => '{"reescrito":"Os resultados foram analisados.","observacoes":"Voz passiva."}';
-    const r = await E.revisarComIa({ texto: "Eu analisei os resultados.\n", modo: "reescrita" }, falsa as never);
-    assert.equal(E.aplicar("Eu analisei os resultados.\n", r.sugestoes), "Os resultados foram analisados.\n");
-    await assert.rejects(E.revisarComIa({ texto: "x".repeat(E.LIMITE.reescrita + 1), modo: "reescrita" }, falsa as never), N.ErroValidacao);
-    await assert.rejects(E.revisarComIa({ texto: "oi", modo: "escrever-o-tcc" }, falsa as never), N.ErroValidacao);
+  it("reescrita vira sugestões aplicáveis e respeita o limite", () => {
+    const { id } = E.pedirRevisao({ texto: "Eu analisei os resultados.\n", modo: "reescrita" });
+    E.responderRevisao(id, { reescrito: "Os resultados foram analisados.", observacoes: "Voz passiva." });
+    assert.equal(E.aplicar("Eu analisei os resultados.\n", E.verRevisao(id).resultado!.sugestoes), "Os resultados foram analisados.\n");
+    assert.throws(() => E.pedirRevisao({ texto: "x".repeat(E.LIMITE.reescrita + 1), modo: "reescrita" }), N.ErroValidacao);
+    assert.throws(() => E.pedirRevisao({ texto: "oi", modo: "escrever-o-tcc" }), N.ErroValidacao);
   });
 
   it("salva o texto final em trabalho\\ sem sobrescrever", () => {
