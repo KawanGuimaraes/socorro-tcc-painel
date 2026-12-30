@@ -12,8 +12,13 @@ export function telaMedidor({ html, cru, api, get, aviso, aoEnviar, dataHora, de
     const blocoHtml = (b) => html`<li class="bloco-ia ${b.nivel}">
       <div class="linha entre"><span class="etq ${COR[b.nivel]}">${ROTULO[b.nivel]}</span><span class="mini mudo">${b.palavras} palavras · pontuação ${num(b.pontuacao)}</span></div>
       <div class="mini">${b.inicio}${b.inicio.length >= 220 ? "…" : ""}</div></li>`;
+    const andamento = (x) => {
+      if (!x.total) return "Medindo…";
+      if (!x.feitos) return `Medindo… 0 de ${x.total} trechos. Trabalho inteiro demora; deixe o painel aberto.`;
+      return `Medindo… ${x.feitos} de ${x.total} trechos.`;
+    };
     const medicaoHtml = (x, i) => {
-      if (x.status === "rodando") return html`<div class="cartao" data-rodando="${x.id}"><b>${x.origem}</b> <span class="mini mudo">· ${dataHora(x.criado_em)}</span><p class="mudo">Medindo… ${det.status !== "pronto" ? "O detector está abrindo (na primeira vez ele baixa os modelos)." : ""}</p></div>`;
+      if (x.status === "rodando") return html`<div class="cartao" data-rodando="${x.id}"><b>${x.origem}</b> <span class="mini mudo">· ${dataHora(x.criado_em)}</span><p class="mudo"><span data-andamento>${andamento(x)}</span> ${det.status !== "pronto" ? "O detector está abrindo (na primeira vez ele baixa os modelos)." : ""}</p></div>`;
       if (x.status === "erro") return html`<div class="cartao"><b>${x.origem}</b> <span class="mini mudo">· ${dataHora(x.criado_em)}</span><div class="nota erro mini">${x.erro}</div></div>`;
       const t = x.resultado.totais;
       const marcados = x.resultado.blocos.filter((b) => b.nivel === "alerta" || b.nivel === "atencao");
@@ -56,7 +61,8 @@ export function telaMedidor({ html, cru, api, get, aviso, aoEnviar, dataHora, de
             if (!document.body.contains(el)) return clearInterval(t);
             try {
               const st = await Promise.all(rodando.map((rid) => get(`/api/ia/medicao/${rid}`)));
-              if (st.some((s) => s.status !== "rodando")) { clearInterval(t); desenhar(); }
+              if (st.some((s) => s.status !== "rodando")) { clearInterval(t); desenhar(); return; }
+              for (const s of st) { const alvo = el.querySelector(`[data-rodando="${s.id}"] [data-andamento]`); if (alvo) alvo.textContent = andamento(s); }
             } catch { clearInterval(t); }
           }, 4000);
         }

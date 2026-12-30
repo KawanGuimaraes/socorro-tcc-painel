@@ -59,6 +59,7 @@ describe("medidor de IA", () => {
     assert.equal(r.blocos, 3);
     const v = await esperar(r.id);
     assert.equal(v.status, "pronto", v.erro ?? "");
+    assert.deepEqual([v.feitos, v.total], [3, 3]);
     assert.deepEqual(v.resultado!.blocos.map((b) => b.nivel), ["alerta", "atencao", "ok"]);
     assert.deepEqual(v.resultado!.totais, { blocos: 3, alerta: 1, atencao: 1, ok: 1, palavrasAvaliadas: 451 });
     const a = await esperar(M.iniciarMedicao({ arquivo: Buffer.from(texto, "utf8"), nome: "capitulo.txt" }).id);

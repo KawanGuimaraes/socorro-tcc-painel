@@ -157,8 +157,9 @@ async function pontuar(blocos: string[]): Promise<(number | null)[]> {
     espera.set(id, { ok, falha });
     proc!.stdin.write(JSON.stringify({ id, blocos }) + "\n");
   });
-  ocioso = setTimeout(pararDetector, PARADO_MS);
-  ocioso.unref();
+  if (ocioso) clearTimeout(ocioso);
+  // só conta como parado quando não há outro trecho na fila
+  if (!espera.size) { ocioso = setTimeout(pararDetector, PARADO_MS); ocioso.unref(); }
   return r;
 }
 
@@ -186,7 +187,7 @@ export type ResultadoMedicao = {
   limiares: typeof LIMIARES;
   modelo?: string;
 };
-type Medicao = { id: number; origem: string; status: "rodando" | "pronto" | "erro"; erro?: string; criado_em: string; concluido_em?: string; resultado?: ResultadoMedicao };
+type Medicao = { id: number; origem: string; status: "rodando" | "pronto" | "erro"; erro?: string; criado_em: string; concluido_em?: string; feitos: number; total: number; resultado?: ResultadoMedicao };
 
 const medicoes = new Map<number, Medicao>();
 let seqMedicao = 0;
@@ -197,12 +198,14 @@ export function iniciarMedicao(d: { texto?: unknown; arquivo?: Buffer; nome?: st
   const blocos = segmentar(paragrafos);
   if (!blocos.length) throw new ErroValidacao(`não achei trechos de prosa com pelo menos ${PALAVRAS_MIN_BLOCO} palavras para medir`);
   if (blocos.length > MAX_BLOCOS) throw new ErroValidacao(`texto grande demais para uma vez só (${blocos.length} trechos; máximo ${MAX_BLOCOS}). Mande por capítulo.`);
-  const m: Medicao = { id: ++seqMedicao, origem, status: "rodando", criado_em: agora() };
+  const m: Medicao = { id: ++seqMedicao, origem, status: "rodando", criado_em: agora(), feitos: 0, total: blocos.length };
   medicoes.set(m.id, m);
   for (const k of [...medicoes.keys()].slice(0, -10)) medicoes.delete(k);
   void (async () => {
     try {
-      const notas = await pontuar(blocos.map((b) => b.texto));
+      // um trecho por vez: a tela mostra o andamento e um texto curto não espera um trabalho inteiro terminar
+      const notas: (number | null)[] = [];
+      for (const b of blocos) { notas.push((await pontuar([b.texto]))[0] ?? null); m.feitos++; }
       const res: ResultadoMedicao = {
         blocos: blocos.map((b, i) => ({ paragrafos: b.paragrafos, palavras: b.palavras, inicio: b.texto.slice(0, 220), pontuacao: notas[i] ?? null, nivel: nivel(notas[i] ?? null) })),
         totais: { blocos: blocos.length, alerta: 0, atencao: 0, ok: 0, palavrasAvaliadas: blocos.reduce((s, b) => s + b.palavras, 0) },
