@@ -16,6 +16,17 @@ referência fica "não encontrada" e vira pedido de comprovante ao cliente (foto
 Fonte para sugerir só entra pelo DOI, id do OpenAlex ou ISBN que veio de `pesquisar_fontes`; o painel
 busca os dados de novo e recusa o que não existe ou foi retratado.
 
+Também valem as regras do método do Kawan:
+
+- **Citação direta** só passa com texto e página conferidos na fonte (o PDF, foto da página ou exemplar que o cliente
+  mandou). A página do PDF nem sempre é a impressa; e-book sem paginação só serve para citação indireta.
+- **Obra sem acesso ao texto** só sustenta citação indireta de conceito que dê para verificar. Se não der, recomende ao
+  cliente trocar por uma fonte de acesso aberto que ele consiga ler, ou usar *apud* do autor que ele de fato leu.
+- **Afirmação ou número** precisa estar no texto ou no resumo da fonte, sem ir além do que ela diz. Conta própria (somar
+  percentuais, por exemplo) é permitida, desde que o texto diga que é própria.
+- **Livro:** confirme edição, editora, ano e tradução em catálogo. Lei: planalto.gov.br. Site que bloqueia acesso
+  automático não se contorna: peça ao Kawan para abrir.
+
 ## Checar as referências
 
 1. `fontes_do_pedido` mostra os arquivos legíveis (.docx, .txt, .md). PDF ou .doc: peça ao Kawan uma

@@ -36,6 +36,20 @@ Aqui ficam:
 5. Não prometer nota, aprovação nem prazo fixo. Preço e prazo quem combina é o Kawan.
 6. A palavra final é sempre do orientador e da instituição.
 
+## Método de revisão (o do Kawan)
+
+As skills `auditoria-banca`, `revisao-abnt` e `checagem-fontes` trazem o método que o Kawan já usava nos trabalhos
+anteriores. Vale para todo pedido:
+
+- **Nada inventado:** nenhum dado, autor, citação, página ou número sem conferir na fonte. O que falta vira pendência ou
+  pergunta ao cliente.
+- **Um pedido por conversa**, e a auditoria em conversa separada da que revisou o trabalho.
+- **Trabalho novo começa pelo plano:** só leitura até o Kawan aprovar.
+- **Nunca sobrescrever:** cada versão é um arquivo novo com sufixo, e tudo que mudou sai marcado em verde na versão de
+  conferência.
+- **Conferir o arquivo final** antes de mostrar: palavras, formatação, páginas do sumário e citações × referências.
+- Nas skills e na documentação entram só regras: nome, texto ou dado de cliente nunca vai para o git.
+
 ## Claude Code e o painel
 
 - Uso **acompanhado**: o Kawan pede, você faz, ele confere. Não crie laço, agendamento, serviço ou script

@@ -261,7 +261,12 @@ export const apagarItem = (itemId: number) => rodar("DELETE FROM checklist WHERE
 export type Criterio = { nome: string; peso?: number; nota: number; comentario?: string };
 export type Correcao = { prioridade: "alta" | "media" | "baixa"; local?: string; problema: string; sugestao?: string };
 
-export const CRITERIOS_PADRAO = ["Problema e objetivos", "Fundamentação teórica", "Metodologia", "Resultados e discussão", "Conclusão", "Escrita e clareza", "Normas (ABNT) e formatação"];
+/** Critérios e pesos (%) do método do Kawan; ver a skill auditoria-banca. */
+export const CRITERIOS_PADRAO = [
+  { nome: "Tema, problema e objetivos", peso: 10 }, { nome: "Fundamentação teórica", peso: 20 }, { nome: "Metodologia", peso: 15 },
+  { nome: "Análise e resultados", peso: 20 }, { nome: "Considerações finais", peso: 10 }, { nome: "Redação", peso: 10 },
+  { nome: "Normas ABNT e do modelo", peso: 5 }, { nome: "Integridade acadêmica", peso: 10 },
+];
 
 export function registrarParecer(id: number, d: Record<string, unknown>, autor: string) {
   const p = pedido(id);

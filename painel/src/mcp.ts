@@ -126,7 +126,7 @@ servidor.registerTool("marcar_checklist", {
 }, embrulhar(({ item, ...resto }) => api("PATCH", `/checklist/${item}`, resto)));
 
 servidor.registerTool("registrar_parecer", {
-  description: "Registra o parecer no formato de banca. Notas de 0 a 10 por critério; a nota final é a média ponderada. Correções em ordem de prioridade, com local (página/seção) e sugestão. Não reescreva o texto do aluno: aponte e oriente.",
+  description: "Registra o parecer no formato de banca. Notas de 0 a 10 por critério; a nota final é a média ponderada. Critérios e pesos do método: tema/problema/objetivos 10, fundamentação 20, metodologia 15, análise e resultados 20, considerações finais 10, redação 10, normas 5, integridade acadêmica 10. Correções em ordem de prioridade, com local (página/seção) e sugestão. Não reescreva o texto do aluno: aponte e oriente.",
   inputSchema: {
     pedido: id,
     resumo: z.string().describe("Parecer geral, como uma banca escreveria"),

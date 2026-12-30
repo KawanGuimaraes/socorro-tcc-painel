@@ -255,3 +255,12 @@ Levantamento de 17/12/2026. Só entram arquivos publicados abertamente pelas pr�
 - **Não publicam modelo aberto (não encontrado fora do login de aluno):** Estácio, Cruzeiro do Sul, Uninove.
 - **Slides e banners são raros:** quase nenhuma universidade publica modelo oficial de slides. Os achados são da UTFPR (Beamer/LaTeX) e pôsteres de eventos (Unicamp PAPE-G, Salão UFRGS Jovem, FD Ribeirão Preto/USP).
 - Muitos modelos são de uma unidade (faculdade/campus) e não da universidade inteira. Isso está indicado no título de cada item.
+
+
+## Enviados pelo Kawan
+
+Não têm link público, então o `npm run baixar-modelos` não baixa: o arquivo precisa ser copiado à mão para a pasta indicada.
+
+| Instituição | Tipo | Título | Formato | Arquivo |
+|---|---|---|---|---|
+| FAIP (Marília) | Texto (monografia/TCC) | Modelo de monografia da FAIP | DOCX | `arquivos/FAIP/Modelo de monografia FAIP.docx` |
