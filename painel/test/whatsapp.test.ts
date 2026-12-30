@@ -175,3 +175,45 @@ describe("envio pelo painel", () => {
     assert.equal(enviadas.length, 1);
   });
 });
+
+describe("tela Conversas", () => {
+  const na = async (t: string) => (await W.listarConversas()).find((c) => c.telefone === t);
+
+  it("lista a última mensagem e marca quem espera resposta", async () => {
+    const t = "5541944440001";
+    await W.definirAtendimento(t, "humano");
+    await chega(t, "Oi, tudo bem?");
+    let c = await na(t);
+    assert.equal(c!.texto, "Oi, tudo bem?");
+    assert.ok(c!.sem_resposta && c!.com_voce);
+    mock.timers.setTime(MEIO_DIA + 60_000);
+    assert.equal(await W.enviarMensagem(t, "Tudo! Me conta do trabalho."), t);
+    c = await na(t);
+    assert.equal(c!.origem, "kawan");
+    assert.equal(c!.sem_resposta, false);
+    assert.equal((await W.listarConversas()).filter((x) => x.telefone === t).length, 1);
+  });
+
+  it("resposta automática não conta como sem resposta", async () => {
+    const t = "5541944440002";
+    await chega(t, "Agradecemos sua mensagem! Não estamos disponíveis no momento, responderemos assim que possível.");
+    assert.equal((await na(t))!.sem_resposta, false);
+  });
+
+  it("abre a conversa em ordem, com o arquivo baixado", async () => {
+    const t = "5541944440003";
+    await W.definirAtendimento(t, "humano");
+    await chega(t, "Segue o capítulo");
+    mock.timers.setTime(MEIO_DIA + 60_000);
+    await chega(t, "", { arquivo: { nome: "cap 1.docx", mime: "application/octet-stream", baixar: async () => Buffer.from("x") } });
+    const { mensagens, cliente } = await W.abrirConversa(t);
+    const deles = mensagens.filter((m) => m.origem === "cliente");
+    assert.deepEqual(deles.map((m) => m.texto || m.arquivo), ["Segue o capítulo", "cap 1.docx"]);
+    assert.ok(fs.existsSync(W.arquivoSeguro(deles[1]!.caminho!)!));
+    assert.ok(cliente);
+  });
+
+  it("número sem conversa abre vazio", async () => {
+    assert.deepEqual((await W.abrirConversa("5541944449999")).mensagens, []);
+  });
+});

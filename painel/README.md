@@ -2,6 +2,8 @@
 
 Um painel que roda no seu computador (http://localhost:4500) para tocar o Socorro TCC num lugar só:
 
+- **Conversas**: todas as conversas do WhatsApp em duas colunas (lista e mensagens), atualizando sozinha. Dá para
+  responder, aprovar rascunhos e parar ou devolver o bot em cada contato. Só aparecem as mensagens recebidas depois de conectar.
 - **WhatsApp**: liga o bot de triagem (QR code na tela), mostra as conversas, deixa você responder pelo
   painel e assumir ou devolver um contato para o bot. Cada triagem concluída vira cliente + pedido, com
   a ficha, o resumo, a urgência, a origem (`ref` da landing page) e os arquivos que a pessoa mandou.

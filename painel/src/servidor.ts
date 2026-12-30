@@ -178,13 +178,14 @@ const ROTAS: Rota[] = [
 
   // ----------------------------------------------------------- WhatsApp
   ["GET", /^\/api\/whatsapp$/, async () => ({ ...W.estadoWhatsapp(), conversas: W.ultimasConversas(), esperando: await W.esperandoBot(), rascunhos: V1.rascunhosPendentes() })],
+  ["GET", /^\/api\/conversas$/, async () => { const { conexao, motor } = W.estadoWhatsapp(); return { conexao, motor, conversas: await W.listarConversas() }; }],
+  ["GET", /^\/api\/conversas\/(\d{8,15})$/, async (c) => ({ ...(await W.abrirConversa(c.params[0]!)), rascunhos: V1.rascunhosDe(c.params[0]!) })],
   ["PUT", /^\/api\/whatsapp\/travas$/, async (c) => { TV.salvarTravas(await c.corpo()); avisar("whatsapp", W.estadoWhatsapp()); void W.retomarAdiados(); return { ok: true }; }],
   ["POST", /^\/api\/whatsapp\/novo-qr$/, async () => { await W.novoQr(); return { ok: true }; }],
   ["POST", /^\/api\/whatsapp\/enviar$/, async (c) => {
     const { telefone, texto } = await c.corpo();
     if (!String(texto ?? "").trim()) throw new N.ErroValidacao("escreva a mensagem");
-    await W.enviarMensagem(String(telefone), String(texto).slice(0, 4000));
-    return { ok: true };
+    return { ok: true, telefone: await W.enviarMensagem(String(telefone), String(texto).slice(0, 4000)) };
   }],
   ["POST", /^\/api\/whatsapp\/atendimento$/, async (c) => {
     const { telefone, quem } = await c.corpo();

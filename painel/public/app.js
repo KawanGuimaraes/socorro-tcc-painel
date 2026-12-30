@@ -1,6 +1,7 @@
 // Painel Socorro TCC: interface (JavaScript puro, sem build). Rotas por "#/".
 // Todo texto que vem de fora (WhatsApp, redes) passa por esc() antes de ir para a tela.
 
+import { telaConversas } from "./conversas.js";
 import { telaEscrita } from "./escrita.js";
 import { telaMedidor } from "./medidor.js";
 
@@ -417,7 +418,7 @@ const TELAS = {
     return {
       html: html`
         <div class="topo"><div class="linha">${avatar(c.nome, 40)}<div><h1>${c.nome || "Sem nome"}</h1><p class="mudo pequeno">${telefone(c.telefone)} · cliente desde ${data(c.criado_em)}${c.origem ? ` · ${c.origem}` : ""}</p></div></div>
-          <div class="acoes"><a class="botao primario" href="#/pedidos/novo?cliente=${c.id}">＋ Pedido para este cliente</a></div></div>
+          <div class="acoes">${c.telefone ? html`<a class="botao" href="#/conversas/${c.telefone}">💬 Abrir conversa</a>` : ""}<a class="botao primario" href="#/pedidos/novo?cliente=${c.id}">＋ Pedido para este cliente</a></div></div>
         <div class="grade g2" style="align-items:start">
           <div class="pilha">
             <div class="cartao"><h2>Pedidos</h2>${d.pedidos.length ? html`<table>${d.pedidos.map((p) => html`<tr class="clicavel" data-ir="#/pedido/${p.id}"><td>#${p.id}</td><td>${p.titulo || p.tipo_trabalho || "–"}</td><td>${seloEtapa(p.etapa)}</td><td class="num">${reais(p.pago_centavos)} / ${reais(p.valor_centavos)}</td></tr>`)}</table>` : html`<p class="vazio">Nenhum pedido.</p>`}</div>
@@ -487,6 +488,9 @@ const TELAS = {
     };
   },
 
+  // ================================================================ CONVERSAS
+  conversas: (tel) => telaConversas(tel, { html, cru, api, get, aviso, aoEnviar, aoClicar, avatar, telefone, textoWhats, hora, dataHora, seloEtapa, rotuloConexao }),
+
   // ================================================================ WHATSAPP
   async whatsapp() {
     const w = await get("/api/whatsapp");
@@ -515,7 +519,7 @@ const TELAS = {
               <div class="linha"><button class="primario mini" ${w.conexao === "conectado" ? "" : cru("disabled")}>Aprovar e enviar</button><button type="button" class="discreto mini" data-acao="descartar" data-id="${r.id}">Descartar</button>${r.cliente_id ? html`<a class="mini" href="#/cliente/${r.cliente_id}">Ver conversa</a>` : ""}</div></form>`)}</div>`
               : html`<p class="vazio">Nenhum rascunho. No Claude Code, peça: "veja as conversas sem resposta e me sugira respostas".</p>`}
             ${w.esperando.length ? html`<p class="mini mudo" style="margin-top:8px">${w.esperando.length} conversa(s) esperando o bot poder responder: ${w.esperando.map((x) => x.nome || telefone(x.telefone)).join(", ")}.</p>` : ""}</div>
-          <div class="cartao"><h2>Últimas conversas</h2>${w.conversas.length ? html`<table>${w.conversas.map((x) => html`<tr class="clicavel" data-ir="${x.cliente_id ? `#/cliente/${x.cliente_id}` : ""}"><td>${avatar(x.nome || x.telefone, 26)}</td><td><b>${x.nome || telefone(x.telefone)}</b><div class="mini mudo">${telefone(x.telefone)}</div></td><td class="num mudo">${x.total} msg</td><td class="mudo pequeno">${relativo(x.ultima)}</td></tr>`)}</table>` : html`<p class="vazio">Nenhuma mensagem ainda.</p>`}
+          <div class="cartao"><h2>Últimas conversas</h2>${w.conversas.length ? html`<table>${w.conversas.map((x) => html`<tr class="clicavel" data-ir="#/conversas/${x.telefone}"><td>${avatar(x.nome || x.telefone, 26)}</td><td><b>${x.nome || telefone(x.telefone)}</b><div class="mini mudo">${telefone(x.telefone)}</div></td><td class="num mudo">${x.total} msg</td><td class="mudo pequeno">${relativo(x.ultima)}</td></tr>`)}</table>` : html`<p class="vazio">Nenhuma mensagem ainda.</p>`}
             <p class="mini mudo" style="margin-top:8px">Comandos que continuam valendo no celular: <code>#assumir</code> e <code>#bot</code> dentro da conversa do cliente.</p></div>
           </div>
           <form class="cartao form" id="travas"><h2>Travas de envio <span class="etq ${v.bloqueio ? "alerta" : "ok"}">${v.bloqueio ?? "liberado agora"}</span></h2>
@@ -997,6 +1001,7 @@ function ligarEventos() {
   });
   fonte.addEventListener("pedido", () => atualizarSeLivre(["inicio", "pedidos", "pedido"]));
   fonte.addEventListener("mensagem", () => atualizarSeLivre(["cliente", "whatsapp"]));
+  for (const tipo of ["mensagem", "rascunho", "lead", "whatsapp"]) fonte.addEventListener(tipo, () => window.dispatchEvent(new CustomEvent("conversa-mudou")));
   fonte.addEventListener("rascunho", () => { aviso("📝 O Claude Code deixou um rascunho para você aprovar"); atualizarSeLivre(["cliente", "whatsapp"]); });
   fonte.addEventListener("revisao", (e) => window.dispatchEvent(new CustomEvent("revisao-pronta", { detail: JSON.parse(e.data) })));
   fonte.addEventListener("post", () => atualizarSeLivre(["agenda", "inicio"]));

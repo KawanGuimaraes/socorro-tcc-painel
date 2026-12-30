@@ -8,7 +8,7 @@ import path from "node:path";
 
 import QRCode from "qrcode";
 
-import { normalizarNumero, pedeParar, variantes } from "../../bot-whatsapp/src/regras.js";
+import { normalizarNumero, pareceAutomatica, pedeParar, variantes } from "../../bot-whatsapp/src/regras.js";
 import { config, RAIZ_BOT } from "./config.js";
 import { agora, atualizar, inserir, registrarHistorico, rodar, todos, um } from "./db.js";
 import { ErroValidacao } from "./negocio.js";
@@ -342,6 +342,7 @@ export async function enviarMensagem(telefone: string, texto: string, por: "kawa
   const desfazer = reservar({ claude: por === "claude", primeira });
   try { await bot.atendimento.enviarDoPainel(tel, texto); }
   catch (e) { desfazer(); throw e; }
+  return tel; // pode ter mudado: o WhatsApp confirma o número com ou sem o nono dígito
 }
 
 export async function definirAtendimento(telefone: string, quem: "humano" | "triagem") {
@@ -373,3 +374,39 @@ export function limparMensagensAntigas(dias = 365) {
 export const ultimasConversas = () => todos(
   `SELECT m.telefone, MAX(m.em) AS ultima, COUNT(*) AS total, c.id AS cliente_id, c.nome
    FROM mensagens m LEFT JOIN clientes c ON c.telefone = m.telefone GROUP BY m.telefone ORDER BY ultima DESC LIMIT 30`);
+
+type UltimaMensagem = { telefone: string; origem: "cliente" | "bot" | "kawan"; texto: string | null; arquivo: string | null; em: string; cliente_id: number | null; nome: string | null; rascunhos: number };
+
+/** Lista da tela Conversas: a última mensagem de cada contato e quem está esperando resposta. */
+export async function listarConversas(limite = 200) {
+  const linhas = todos(
+    `SELECT m.telefone, m.origem, m.texto, m.arquivo, m.em, c.id AS cliente_id, c.nome,
+            (SELECT COUNT(*) FROM rascunhos r WHERE r.telefone = m.telefone AND r.status = 'pendente') AS rascunhos
+     FROM mensagens m LEFT JOIN clientes c ON c.telefone = m.telefone
+     WHERE m.id = (SELECT id FROM mensagens WHERE telefone = m.telefone ORDER BY em DESC, id DESC LIMIT 1)
+     ORDER BY m.em DESC, m.id DESC LIMIT ?`, limite) as UltimaMensagem[];
+  return Promise.all(linhas.map(async (l) => ({
+    ...l,
+    texto: l.texto?.slice(0, 160) ?? null,
+    sem_resposta: l.origem === "cliente" && !(l.texto && pareceAutomatica(l.texto)),
+    com_voce: (await conversaTriagem(l.telefone))?.estado === "humano",
+  })));
+}
+
+/** Uma conversa inteira para a tela Conversas: mensagens, avisos do bot e os arquivos que já foram baixados. */
+export async function abrirConversa(telefone: string) {
+  const cliente = um<{ id: number; nome: string | null }>("SELECT id, nome FROM clientes WHERE telefone = ?", telefone) ?? null;
+  const t = await conversaTriagem(telefone);
+  const baixados = new Map([...(t?.arquivos ?? []), ...(t?.audios ?? [])].map((a) => [`${a.em}|${a.nome}`, a.caminho]));
+  type Linha = { origem: string; texto: string | null; arquivo: string | null; em: string | null; caminho?: string | null };
+  let mensagens = (todos("SELECT origem, texto, arquivo, em FROM (SELECT * FROM mensagens WHERE telefone = ? ORDER BY em DESC, id DESC LIMIT 300) ORDER BY em, id", telefone) as Linha[])
+    .map((m): Linha => ({ ...m, caminho: m.arquivo ? baixados.get(`${m.em}|${m.arquivo}`) ?? null : null }));
+  // Conversa de antes do painel: só existe na ficha do bot, sem horário.
+  if (!mensagens.length) mensagens = (t?.linhas ?? []).map((l) => ({ origem: l.quem, texto: l.texto, arquivo: null, em: null }));
+  else if (cliente) {
+    const notas = todos("SELECT 'nota' AS origem, texto, NULL AS arquivo, em FROM historico WHERE cliente_id = ? AND tipo = 'whatsapp' AND em >= ? ORDER BY em, id", cliente.id, mensagens[0]!.em!) as Linha[];
+    mensagens = [...mensagens, ...notas].sort((a, b) => (a.em! < b.em! ? -1 : a.em! > b.em! ? 1 : 0));
+  }
+  const etapa = cliente ? um<{ etapa: string }>("SELECT etapa FROM pedidos WHERE cliente_id = ? ORDER BY id DESC LIMIT 1", cliente.id)?.etapa ?? null : null;
+  return { telefone, cliente, etapa, estado: t?.estado ?? "triagem", esperando: t?.esperando ?? null, mensagens };
+}

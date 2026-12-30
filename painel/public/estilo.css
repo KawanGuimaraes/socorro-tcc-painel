@@ -88,6 +88,8 @@ button:disabled { opacity: .55; cursor: wait; }
 
 input, select, textarea { font: inherit; font-size: 14px; color: var(--tinta); background: var(--superficie); border: 1px solid var(--linha-forte); border-radius: 9px; padding: 7px 10px; width: 100%; }
 textarea { min-height: 76px; resize: vertical; }
+input[type="file"]::file-selector-button { font: inherit; font-size: 13px; font-weight: 600; color: var(--tinta); background: var(--rebaixo); border: 1px solid var(--linha-forte); border-radius: 7px; padding: 5px 11px; margin-right: 10px; cursor: pointer; }
+input[type="file"]::file-selector-button:hover { border-color: var(--tinta-3); }
 label { display: grid; gap: 4px; font-size: 13px; color: var(--tinta-2); }
 .form { display: grid; gap: 10px; }
 .form .lado { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
@@ -131,6 +133,45 @@ tr.clicavel { cursor: pointer; } tr.clicavel:hover td { background: var(--rebaix
 .balao.nossa { background: var(--wa-nossa); align-self: flex-end; border-top-right-radius: 0; }
 .balao .meta { display: flex; justify-content: flex-end; gap: 6px; font-size: 11px; opacity: .65; margin-top: 2px; }
 .selo-dia { align-self: center; background: var(--superficie); color: var(--tinta-2); font-size: 12px; padding: 3px 10px; border-radius: 8px; margin: 6px 0; }
+
+/* ------------------------------------------------ tela Conversas: lista e conversa lado a lado (como no Garimpo) */
+.conversas { display: grid; grid-template-columns: 320px minmax(0, 1fr); padding: 0; overflow: hidden; height: calc(100vh - 140px); min-height: 440px; }
+.conversas aside { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--linha); }
+.conversas aside nav { display: flex; gap: 4px; padding: 8px; border-bottom: 1px solid var(--linha); }
+.conversas aside nav button { flex: 1; justify-content: center; font-size: 12.5px; font-weight: 600; padding: 6px 4px; border-color: transparent; background: transparent; color: var(--tinta-2); }
+.conversas aside nav button:hover { background: var(--rebaixo); }
+.conversas aside nav button.atual { background: var(--acao-suave); color: var(--acao); }
+.conversas aside ul { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; overflow-y: auto; }
+.conversas aside li.vazio { padding: 32px 20px; text-align: center; }
+.conversas aside li a { display: flex; gap: 11px; padding: 12px 14px; border-bottom: 1px solid var(--linha); text-decoration: none; }
+.conversas aside li a:hover { background: var(--rebaixo); } .conversas aside li a.atual { background: var(--acao-suave); }
+.conversas .resumo { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.conversas .nome, .conversas .previa { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.conversas .nome b, .conversas .previa > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conversas .nome b { font-size: 14.5px; font-weight: 500; } .conversas .nome time { font-size: 12px; color: var(--tinta-3); }
+.conversas .previa { font-size: 13px; color: var(--tinta-3); } .conversas .previa i { font-style: normal; font-size: 12px; }
+.conversas .nova .nome b { font-weight: 700; } .conversas .nova .nome time { color: var(--info); font-weight: 600; } .conversas .nova .previa { color: var(--tinta); }
+.ponto.novo { background: var(--info); width: 10px; height: 10px; }
+.conversas section { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.conversas section > header { display: flex; align-items: center; gap: 11px; padding: 10px 16px; border-bottom: 1px solid var(--linha); }
+.conversas .quem { flex: 1; min-width: 0; display: grid; } .conversas .quem b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conversas .voltar { display: none; }
+.conversas .whats { flex: 1; min-height: 0; max-height: none; border-radius: 0; padding: 18px 24px; }
+.conversas .balao { font-size: 14.5px; flex: none; } .conversas .selo-dia { flex: none; }
+.nota-conversa { max-width: 85%; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; }
+.balao img { display: block; max-width: 100%; max-height: 260px; border-radius: 6px; margin-bottom: 4px; } .balao audio { display: block; width: 260px; max-width: 100%; }
+#rascunhos { display: grid; gap: 8px; max-height: 38vh; overflow-y: auto; } #rascunhos:not(:empty) { padding: 10px 16px 0; }
+#escrever { border-top: 1px solid var(--linha); padding: 10px 16px; display: grid; gap: 6px; } #escrever p { margin: 0; }
+#escrever .caixa { display: flex; align-items: flex-end; gap: 10px; }
+#escrever textarea { min-height: 42px; max-height: 150px; resize: none; border-radius: 21px; padding: 10px 16px; line-height: 20px; }
+#escrever .caixa button { width: 42px; height: 42px; border-radius: 50%; padding: 0; justify-content: center; flex: none; }
+.conversas .escolha { align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 24px; } .conversas .escolha p { max-width: 340px; }
+@media (max-width: 860px) {
+  .conversas { grid-template-columns: 1fr; height: calc(100dvh - 24px); }
+  .conversas .escolha, .conversas.com-conversa aside, .conversas-topo.com-conversa { display: none; }
+  .conversas .voltar { display: inline-flex; } .conversas .whats { padding: 14px; }
+  .conversas section > header { flex-wrap: wrap; } .conversas section > header > .linha:last-child { flex-basis: 100%; }
+}
 
 /* ------------------------------------------------ linha do tempo */
 .tempo { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
